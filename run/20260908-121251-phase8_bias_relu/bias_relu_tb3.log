@@ -1,0 +1,50 @@
+﻿Reading pref.tcl
+
+# 2025.2
+
+# ** Note: (vsim-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# vsim -c -do "run -all; quit" work.bias_relu_tb 
+# Start time: 16:07:44 on Sep 08,2026
+# ** Note: (vsim-8009) Loading existing optimized design _opt
+# //  Questa Altera Starter FPGA Edition-64
+# //  Version 2025.2 win64 May 31 2025
+# //
+# // Unpublished work. Copyright 2025 Siemens
+# //
+# // This material contains trade secrets or otherwise confidential information
+# // owned by Siemens Industry Software Inc. or its affiliates (collectively,
+# // "SISW"), or its licensors. Access to and use of this information is strictly
+# // limited as set forth in the Customer's applicable agreements with SISW.
+# //
+# // This material may not be copied, distributed, or otherwise disclosed outside
+# // of the Customer's facilities without the express written permission of SISW,
+# // and may not be used in any way not expressly authorized by SISW.
+# //
+# Loading sv_std.std
+# Loading work.bias_relu_tb(fast)
+# run -all
+# [PASS] reset: valid_out=0, data_out=0
+# [PASS] positive, no bias: got 19
+# [PASS] positive, no bias: valid_out == 1
+# [PASS] bias rescues negative accumulator: got 3
+# [PASS] bias rescues negative accumulator: valid_out == 1
+# [PASS] ReLU clamps when bias isn't enough: got 0
+# [PASS] ReLU clamps when bias isn't enough: valid_out == 1
+# [PASS] just at INT8 ceiling (127), no saturation: got 127
+# [PASS] just at INT8 ceiling (127), no saturation: valid_out == 1
+# [PASS] just past INT8 ceiling, saturates to 127: got 127
+# [PASS] just past INT8 ceiling, saturates to 127: valid_out == 1
+# [PASS] far past ceiling, saturates to 127: got 127
+# [PASS] far past ceiling, saturates to 127: valid_out == 1
+# [PASS] valid_in=0: valid_out=0
+# [PASS] streamed[0]: got 0
+# [PASS] streamed[1]: got 0
+# [PASS] streamed[2]: got 127
+# [PASS] streamed[3]: got 0
+# 
+# === ALL 18 CHECKS PASSED ===
+# 
+# ** Note: $finish    : phase8/tb/bias_relu_tb.sv(182)
+#    Time: 126 ns  Iteration: 0  Instance: /bias_relu_tb
+# End time: 16:07:44 on Sep 08,2026, Elapsed time: 0:00:00
+# Errors: 0, Warnings: 0

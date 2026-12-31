@@ -1,0 +1,40 @@
+# Node dependencies (run `npm install` in handout/)
+node_modules/
+
+# Questa/ModelSim
+/work/
+transcript
+*.wlf
+.logger
+
+# Quartus / Platform Designer generated output (rebuild with Generate HDL + compile)
+**/db/
+**/incremental_db/
+**/greybox_tmp/
+**/.qsys_edit/
+**/output_files/*
+!**/output_files/soc_system.sof
+!**/output_files/*.summary
+quartus_project/de1_soc_GHRD/soc_system/
+*.BAK.qsys
+*.ipregen.rpt
+c5_pin_model_dump.txt
+hps_sdram_p0_all_pins.txt
+hps_sdram_p0_summary.csv
+
+# Cross-compiled ARM binaries
+phase7/sw/devmem_mini
+phase7/sw/gemm_test
+phase8/sw/quant_test
+
+# Logs containing machine-specific license details
+run/20260908-121251-phase8_bias_relu/summary.txt
+run/20260908-121251-phase8_bias_relu/bias_relu_tb.log
+run/20260908-121251-phase8_bias_relu/bias_relu_tb2.log
+
+# Licenses
+*license*.dat
+*lic.dat
+
+# Personal notes
+DE1 SoC Project Ideas.pdf

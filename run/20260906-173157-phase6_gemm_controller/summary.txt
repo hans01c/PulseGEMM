@@ -1,0 +1,9 @@
+mac_tb : # === ALL 6 CHECKS PASSED ===
+pe_tb : # === ALL 22 CHECKS PASSED ===
+systolic_array_2x2_tb : # === ALL 12 CHECKS PASSED ===
+systolic_array_tb : # === ALL 64 CHECKS PASSED ===
+activation_buffer_tb : # === ALL 35 CHECKS PASSED ===
+weight_buffer_tb : # === ALL 35 CHECKS PASSED ===
+output_buffer_tb : # === ALL 35 CHECKS PASSED ===
+feed_controller_tb : # === ALL 34 CHECKS PASSED ===
+gemm_controller_tb : # === 64/65 CHECKS FAILED ===

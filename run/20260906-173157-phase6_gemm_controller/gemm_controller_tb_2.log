@@ -1,0 +1,113 @@
+Reading pref.tcl
+
+# 2025.2
+
+# ** Note: (vsim-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# vsim -c -do "run -all; quit" work.gemm_controller_tb 
+# Start time: 17:37:29 on Sep 06,2026
+# ** Note: (vsim-3812) Design is being optimized...
+# ** Note: (vopt-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# ** Warning: phase4/rtl/systolic_array.sv(24): (vopt-13314) Defaulting port 'a_in' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+# ** Warning: phase4/rtl/systolic_array.sv(27): (vopt-13314) Defaulting port 'b_in' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+# ** Warning: phase5/rtl/feed_controller.sv(66): (vopt-13314) Defaulting port 'a_we' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+# ** Warning: phase5/rtl/feed_controller.sv(67): (vopt-13314) Defaulting port 'a_waddr' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+# ** Warning: phase5/rtl/feed_controller.sv(68): (vopt-13314) Defaulting port 'a_wdata' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+# ** Warning: phase5/rtl/feed_controller.sv(71): (vopt-13314) Defaulting port 'b_we' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+# ** Warning: phase5/rtl/feed_controller.sv(72): (vopt-13314) Defaulting port 'b_waddr' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+# ** Warning: phase5/rtl/feed_controller.sv(73): (vopt-13314) Defaulting port 'b_wdata' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+# ** Warning: phase6/rtl/gemm_controller.sv(45): (vopt-13314) Defaulting port 'a_we' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+# ** Warning: phase6/rtl/gemm_controller.sv(46): (vopt-13314) Defaulting port 'a_waddr' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+# ** Warning: phase6/rtl/gemm_controller.sv(47): (vopt-13314) Defaulting port 'a_wdata' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+# ** Warning: phase6/rtl/gemm_controller.sv(48): (vopt-13314) Defaulting port 'b_we' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+# ** Warning: phase6/rtl/gemm_controller.sv(49): (vopt-13314) Defaulting port 'b_waddr' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+# ** Warning: phase6/rtl/gemm_controller.sv(50): (vopt-13314) Defaulting port 'b_wdata' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+# ** Note: (vsim-12126) Error and warning message counts have been restored: Errors=0, Warnings=14.
+# //  Questa Altera Starter FPGA Edition-64
+# //  Version 2025.2 win64 May 31 2025
+# //
+# // Unpublished work. Copyright 2025 Siemens
+# //
+# // This material contains trade secrets or otherwise confidential information
+# // owned by Siemens Industry Software Inc. or its affiliates (collectively,
+# // "SISW"), or its licensors. Access to and use of this information is strictly
+# // limited as set forth in the Customer's applicable agreements with SISW.
+# //
+# // This material may not be copied, distributed, or otherwise disclosed outside
+# // of the Customer's facilities without the express written permission of SISW,
+# // and may not be used in any way not expressly authorized by SISW.
+# //
+# Loading sv_std.std
+# Loading work.gemm_controller_tb(fast)
+# run -all
+# [PASS] whole GEMM: done asserted
+# [PASS] C[0][0]: got 10827
+# [PASS] C[0][1]: got -21358
+# [PASS] C[0][2]: got -21219
+# [PASS] C[0][3]: got 8046
+# [PASS] C[0][4]: got 3486
+# [PASS] C[0][5]: got -16255
+# [PASS] C[0][6]: got 6386
+# [PASS] C[0][7]: got 22359
+# [PASS] C[1][0]: got 4930
+# [PASS] C[1][1]: got 6337
+# [PASS] C[1][2]: got -9772
+# [PASS] C[1][3]: got 680
+# [PASS] C[1][4]: got 17878
+# [PASS] C[1][5]: got -3007
+# [PASS] C[1][6]: got -21411
+# [PASS] C[1][7]: got 26035
+# [PASS] C[2][0]: got -10834
+# [PASS] C[2][1]: got 4561
+# [PASS] C[2][2]: got 10692
+# [PASS] C[2][3]: got 4077
+# [PASS] C[2][4]: got -4840
+# [PASS] C[2][5]: got 13314
+# [PASS] C[2][6]: got -5820
+# [PASS] C[2][7]: got -7148
+# [PASS] C[3][0]: got -3671
+# [PASS] C[3][1]: got -12604
+# [PASS] C[3][2]: got -15497
+# [PASS] C[3][3]: got -10164
+# [PASS] C[3][4]: got 26707
+# [PASS] C[3][5]: got 17197
+# [PASS] C[3][6]: got -11412
+# [PASS] C[3][7]: got -25773
+# [PASS] C[4][0]: got 3808
+# [PASS] C[4][1]: got 17291
+# [PASS] C[4][2]: got 12050
+# [PASS] C[4][3]: got 587
+# [PASS] C[4][4]: got -28992
+# [PASS] C[4][5]: got -8360
+# [PASS] C[4][6]: got 14351
+# [PASS] C[4][7]: got 31730
+# [PASS] C[5][0]: got 4071
+# [PASS] C[5][1]: got -9481
+# [PASS] C[5][2]: got -3906
+# [PASS] C[5][3]: got 5712
+# [PASS] C[5][4]: got 10242
+# [PASS] C[5][5]: got -3951
+# [PASS] C[5][6]: got -2134
+# [PASS] C[5][7]: got -4778
+# [PASS] C[6][0]: got -17957
+# [PASS] C[6][1]: got -20675
+# [PASS] C[6][2]: got 3327
+# [PASS] C[6][3]: got 14803
+# [PASS] C[6][4]: got 5202
+# [PASS] C[6][5]: got 1711
+# [PASS] C[6][6]: got 3851
+# [PASS] C[6][7]: got -26743
+# [PASS] C[7][0]: got 11052
+# [PASS] C[7][1]: got -5817
+# [PASS] C[7][2]: got 7076
+# [PASS] C[7][3]: got 9458
+# [PASS] C[7][4]: got 15931
+# [PASS] C[7][5]: got -12241
+# [PASS] C[7][6]: got 4734
+# [PASS] C[7][7]: got -10637
+# 
+# === ALL 65 CHECKS PASSED ===
+# 
+# ** Note: $finish    : phase6/tb/gemm_controller_tb.sv(225)
+#    Time: 2876 ns  Iteration: 0  Instance: /gemm_controller_tb
+# End time: 17:37:30 on Sep 06,2026, Elapsed time: 0:00:01
+# Errors: 0, Warnings: 14

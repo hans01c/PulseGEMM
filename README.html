@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiny INT8 Edge AI Accelerator</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg-alt: #f6f7f9;
+    --text: #1a1d23;
+    --text-muted: #5b6270;
+    --border: #e2e5ea;
+    --accent: #2f6fed;
+    --accent-soft: #eaf1ff;
+    --code-bg: #0f1117;
+    --code-text: #e7e9ee;
+    --ok: #1a7f37;
+    --ok-bg: #e6f6ea;
+    --todo: #8a6d00;
+    --todo-bg: #fff6dc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14161b;
+      --bg-alt: #1b1e25;
+      --text: #e7e9ee;
+      --text-muted: #9aa1b0;
+      --border: #2b2f3a;
+      --accent: #6ea1ff;
+      --accent-soft: #1c2a45;
+      --code-bg: #0b0d12;
+      --code-text: #e7e9ee;
+      --ok: #4fce80;
+      --ok-bg: #123322;
+      --todo: #e0bf51;
+      --todo-bg: #332a10;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14161b;
+    --bg-alt: #1b1e25;
+    --text: #e7e9ee;
+    --text-muted: #9aa1b0;
+    --border: #2b2f3a;
+    --accent: #6ea1ff;
+    --accent-soft: #1c2a45;
+    --code-bg: #0b0d12;
+    --code-text: #e7e9ee;
+    --ok: #4fce80;
+    --ok-bg: #123322;
+    --todo: #e0bf51;
+    --todo-bg: #332a10;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+  }
+
+  .wrap {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 48px 24px 80px;
+  }
+
+  h1 {
+    font-size: 1.9rem;
+    margin: 0 0 6px;
+    letter-spacing: -0.01em;
+  }
+  .tagline {
+    color: var(--text-muted);
+    font-size: 1.02rem;
+    margin: 0 0 28px;
+  }
+  h2 {
+    font-size: 1.25rem;
+    margin: 40px 0 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 1.02rem;
+    margin: 22px 0 8px;
+  }
+  p { margin: 0 0 14px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--bg-alt);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.1em 0.4em;
+    font-size: 0.88em;
+  }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    border-radius: 8px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    margin: 0 0 16px;
+  }
+  pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    color: inherit;
+    font-size: inherit;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0 0 20px;
+    font-size: 0.92rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  td:first-child, th:first-child { white-space: nowrap; }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge.done { background: var(--ok-bg); color: var(--ok); }
+  .badge.todo { background: var(--todo-bg); color: var(--todo); }
+
+  ul, ol { margin: 0 0 14px; padding-left: 22px; }
+  li { margin-bottom: 4px; }
+
+  .note {
+    background: var(--accent-soft);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin: 0 0 20px;
+    font-size: 0.92rem;
+  }
+  .note strong { color: var(--accent); }
+
+  .card-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin: 0 0 20px;
+  }
+  .card-links a {
+    display: block;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .card-links a:hover {
+    border-color: var(--accent);
+  }
+  .card-links .card-title {
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 0.94rem;
+    margin-bottom: 3px;
+  }
+  .card-links .card-desc {
+    color: var(--text-muted);
+    font-size: 0.84rem;
+  }
+
+  footer {
+    margin-top: 48px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Tiny INT8 Edge AI Accelerator</h1>
+  <p class="tagline">A parameterized INT8 systolic-array GEMM accelerator for the Terasic DE1-SoC (Intel Cyclone V: ARM Cortex-A9 HPS + FPGA fabric).</p>
+
+  <p>This repo follows the <a href="docs/project_learning_roadmap.md">project-based learning roadmap</a> in <code>docs/</code>, which breaks the build into 10 phases (Phase&nbsp;0 → Phase&nbsp;9). The <a href="docs/architecture.md">final architecture</a> and the <a href="docs/hps_integration_guide.md">HPS↔FPGA integration guide</a> describe where this is headed and how to get there. <a href="docs/FPGA.md">FPGA.md</a> covers the hands-on-the-tools side: how to run the RTL simulation, and how the real Platform Designer/Quartus hardware build was actually done.</p>
+
+  <h2>Status</h2>
+  <table>
+    <thead>
+      <tr><th>Phase</th><th>Description</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>0</td><td>FPGA toolchain bring-up (switch → LED, counter → LED)</td><td><span class="badge done">Done (on hardware)</span></td></tr>
+      <tr><td>1</td><td>INT8 MAC unit (<code>psum += a*b</code>) — <a href="phase1/">phase1/</a></td><td><span class="badge done">Done</span></td></tr>
+      <tr><td>2</td><td>Systolic Processing Element (MAC + forwarding) — <a href="phase2/">phase2/</a></td><td><span class="badge done">Done</span></td></tr>
+      <tr><td>3</td><td>2×2 systolic array, hand-wired — <a href="phase3/">phase3/</a></td><td><span class="badge done">Done</span></td></tr>
+      <tr><td>4</td><td>Parameterized N×N systolic array (<code>generate</code> loops, default N=4) — <a href="phase4/">phase4/</a></td><td><span class="badge done">Done</span></td></tr>
+      <tr><td>5</td><td>On-chip BRAM buffering (activation/weight/output) — <a href="phase5/">phase5/</a></td><td><span class="badge done">Done</span></td></tr>
+      <tr><td>6</td><td>Tiled GEMM (matrices larger than the physical array) — <a href="phase6/">phase6/</a></td><td><span class="badge done">Done</span></td></tr>
+      <tr><td>7</td><td>ARM Cortex-A9 ↔ FPGA control (Avalon-MM, <code>/dev/mem</code>, Linux) — <a href="phase7/">phase7/</a>. <code>gemm_test.c</code> cross-compiled and run on real hardware: a full 8×8×8 GEMM, driven entirely from Linux on the HPS over <code>/dev/mem</code>, matches the software reference element-by-element — <code>PASS</code> (see <a href="docs/FPGA.md">FPGA.md</a> Part 5).</td><td><span class="badge done">Done</span></td></tr>
+      <tr><td>8</td><td>Quantized linear layer + ReLU (edge AI inference)</td><td><span class="badge todo">Not started</span></td></tr>
+      <tr><td>9</td><td>Performance benchmarking (ARM CPU vs. FPGA, array-size sweep)</td><td><span class="badge todo">Not started</span></td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <strong>Verification note:</strong> all RTL/testbenches for Phases 1–7 have been compiled and simulated with Questa*-Intel FPGA Starter Edition (bundled with Quartus Prime Lite 25.1) — <strong>373/373 checks pass</strong> across <code>mac_tb</code>, <code>pe_tb</code>, <code>systolic_array_2x2_tb</code>, <code>systolic_array_tb</code>, <code>activation_buffer_tb</code>, <code>weight_buffer_tb</code>, <code>output_buffer_tb</code>, <code>feed_controller_tb</code>, <code>gemm_controller_tb</code>, and <code>gemm_accelerator_tb</code>. <code>feed_controller_tb</code>'s random-matrix result cross-checks exactly against <code>systolic_array_tb</code>'s independently-verified numbers for the same seed; <code>gemm_controller_tb</code>/<code>gemm_accelerator_tb</code> each compute a full 8×8×8 GEMM via 8 tile-passes and match a plain triple-loop reference model element-by-element — <code>gemm_accelerator_tb</code> does this entirely through the Avalon-MM register interface (<code>avs_write</code>/<code>avs_read</code>), verifying the actual register map <code>phase7/sw/gemm_test.c</code> talks to. <strong><code>gemm_test.c</code> itself has now been cross-compiled and run on the real board</strong>, computing a full 8×8×8 GEMM entirely through <code>/dev/mem</code> and matching the software reference element-by-element (<code>PASS</code>) — see <code>docs/FPGA.md</code> Part 5 for the full hardware bring-up and verification log.
+    <p style="margin:10px 0 0">Two classes of bugs were found and fixed along the way, both in verification/glue code, never in the arithmetic RTL itself:</p>
+    <ul style="margin:6px 0 0">
+      <li><strong>Same-edge NBA races</strong> (Phases 2–5): reading a DUT output (or a status flag like <code>done</code>) immediately after the <code>@(posedge clk)</code> that updates it races that update, because the SystemVerilog LRM does not guarantee testbench resumption happens after the DUT's own non-blocking assignment for the same edge. Fix: a <code>#1</code> settle delay after the edge, before reading — see the <code>#1</code> comments in <code>phase2/tb/pe_tb.sv</code>, <code>phase3/tb/systolic_array_2x2_tb.sv</code>, <code>phase4/tb/systolic_array_tb.sv</code>, <code>phase5/tb/activation_buffer_tb.sv</code>, and <code>phase5/tb/feed_controller_tb.sv</code>.</li>
+      <li><strong>A stale-done handshake bug between two chained FSMs</strong> (Phase 6): <code>gemm_controller.sv</code> checked <code>feed_controller</code>'s <code>done</code> output in the very same cycle it asserted <code>start</code>, and could see <code>done</code> still high from the previous pass. Fix, in <code>feed_controller.sv</code>: gate <code>done</code> combinationally with <code>!start</code> (<code>assign done = done_reg &amp;&amp; !start;</code>) so it reads 0 the instant a new <code>start</code> is accepted, not one cycle later — a general lesson for any two-FSM done/start handshake.</li>
+    </ul>
+    <p style="margin:10px 0 0">All simulation runs and their logs are kept under <code>run/&lt;timestamp&gt;-&lt;name&gt;/</code>.</p>
+    <p style="margin:10px 0 0"><strong>Hardware build status:</strong> <code>quartus_project/de1_soc_GHRD/</code> wraps <code>gemm_accelerator.sv</code> as a Platform Designer IP component (hand-written <code>_hw.tcl</code>, since the Component Editor GUI's drag-and-drop signal reassignment didn't work in this environment) and wires it into Terasic's DE1-SoC Golden Hardware Reference Design at Lightweight HPS-to-FPGA offset <code>0x0000</code>–<code>0x03ff</code>. <code>Generate HDL</code> and a full <code>Start Compilation</code> both succeed: <code>soc_system.sof</code> fits at 12% ALM utilization with 16/87 DSP blocks used — matching the 16 PEs in the default 4×4 array exactly — and meets timing on every checked corner.</p>
+    <p style="margin:10px 0 0"><strong>The board has been programmed, and <code>gemm_test.c</code> runs on it correctly.</strong> A minimal cross-compiled <code>mmap()</code>-based register tool (<code>phase7/sw/devmem_mini.c</code>, since this console image ships neither <code>devmem</code> nor a compiler) first confirmed the register interface itself — <code>STATUS</code> reads <code>0x00000000</code> at reset, then <code>0x00000002</code> right after writing <code>CONTROL.start</code>, the <code>load_req</code> bit <code>gemm_controller.sv</code>'s FSM sets on its <code>IDLE→LOAD</code> transition — before the full <code>gemm_test.c</code> (cross-compiled the same way) was run for real: an 8×8×8 GEMM, entirely driven from Linux on the HPS over <code>/dev/mem</code>, printed and matched against the software reference, <strong><code>PASS</code></strong>. Getting here needed working around several unrelated board/OS issues — wrong UART driver guessed first (FTDI assumed, actually Silicon Labs CP2105), the Quartus Programmer GUI failing silently where the command-line <code>quartus_pgm</code> didn't, FPGA configuration being lost across HPS reboots, and three stacked <code>/dev/mem</code> access issues (<code>STRICT_DEVMEM</code>, a U-Boot script silently discarding a hand-set <code>bootargs</code>, and <code>read()</code>-based tools not working on MMIO regions the way <code>mmap()</code> does) — all documented in <a href="docs/FPGA.md">docs/FPGA.md</a> Part 5. Phase 7 is complete.</p>
+  </div>
+
+  <h2>Repository layout</h2>
+  <pre><code>.
+├── docs/
+│   ├── project_learning_roadmap.md                             # phase-by-phase project plan
+│   ├── architecture.md                                         # final system design (diagrams, register map, timing)
+│   ├── hps_integration_guide.md                                # practical Phase 7 build guide (Avalon-MM, Linux)
+│   └── FPGA.md                                                 # how to run the simulation + the real Platform Designer/Quartus build
+├── phase1/
+│   ├── rtl/mac.sv          # INT8×INT8 -&gt; INT32 multiply-accumulate unit
+│   └── tb/mac_tb.sv        # self-checking testbench
+├── phase2/
+│   ├── rtl/pe.sv           # systolic Processing Element (mac.sv + a/b forwarding)
+│   └── tb/pe_tb.sv
+├── phase3/
+│   ├── rtl/systolic_array_2x2.sv   # 4 hand-wired PEs, output-stationary
+│   └── tb/systolic_array_2x2_tb.sv # includes the un-skewed-feed "Key Question" demo
+├── phase4/
+│   ├── rtl/systolic_array.sv       # parameterized N×N array via `generate` loops (default N=4)
+│   └── tb/systolic_array_tb.sv     # reference-model (triple-loop GEMM) verification
+├── phase5/
+│   ├── rtl/activation_buffer.sv    # simple dual-port BRAM (M10K-inference pattern), 1-cycle read latency
+│   ├── rtl/weight_buffer.sv        # same pattern, feeds the array's column (b_in) side
+│   ├── rtl/output_buffer.sv        # same pattern, reversed direction + ACC_WIDTH (array writes, host reads)
+│   ├── rtl/feed_controller.sv      # FSM: N row/col buffers -&gt; skewed feed -&gt; systolic_array -&gt; drain -&gt; output buffer
+│   └── tb/                         # one self-checking testbench per module above
+├── phase6/
+│   ├── rtl/gemm_controller.sv      # tiles M_TILES x N_TILES x K_TILES, accumulates across K, drains once per output tile
+│   └── tb/gemm_controller_tb.sv    # 8x8x8 GEMM via 4x4 tiles, checked against a full triple-loop reference model
+├── phase7/
+│   ├── rtl/gemm_accelerator.sv     # Avalon-MM slave wrapper around gemm_controller.sv (register map, 1-cycle read latency)
+│   ├── tb/gemm_accelerator_tb.sv   # same 8x8x8 GEMM, driven entirely through avs_write/avs_read
+│   ├── sw/gemm_test.c              # Linux /dev/mem host program -- cross-compiled + run on real DE1-SoC hardware, PASS
+│   └── sw/devmem_mini.c            # minimal mmap()-based devmem replacement (board's console image ships neither)
+└── quartus_project/de1_soc_GHRD/   # real Quartus project: Terasic's GHRD + gemm_accelerator wired in via Platform Designer
+    ├── ip/gemm_accelerator/gemm_accelerator_hw.tcl  # hand-written Platform Designer component definition
+    ├── soc_system.qsys             # the GHRD system + gemm_accelerator, wired
+    └── output_files/soc_system.sof # compiled bitstream (see docs/FPGA.md)</code></pre>
+
+  <p>Each phase's RTL only depends on the phase(s) before it via plain module instantiation (SystemVerilog has no class-style inheritance — reuse is composition, e.g. <code>pe.sv</code> instantiates <code>mac.sv</code> as <code>mac_inst</code>).</p>
+
+  <h2>Design summary</h2>
+  <ul>
+    <li><strong>Datapath:</strong> INT8 (signed) operands, INT32 accumulation — sized for the worst case <code>(-128) * (-128) = 16384</code>, which needs more than 8 bits.</li>
+    <li><strong>Array style:</strong> output-stationary systolic array. <code>psum</code> stays resident in each PE; only the <code>A</code> (row-wise) and <code>B</code> (column-wise) operands move, one hop per cycle.</li>
+    <li><strong>Skewed feeding:</strong> row <code>i</code> of <code>A</code> must start <code>i</code> cycles late, column <code>j</code> of <code>B</code> must start <code>j</code> cycles late, so <code>PE[i][j]</code> always multiplies matching <code>(i,k)</code>/<code>(k,j)</code> pairs. Feeding everything on cycle 0 without skew only happens to work on the diagonal (<code>i == j</code>) — <code>phase3/tb/systolic_array_2x2_tb.sv</code> asserts this explicitly.</li>
+    <li><strong>Verification pattern:</strong> every testbench is self-checking (<code>PASS</code>/<code>FAIL</code> per assertion, <code>errors</code>/<code>checks</code> counters, a final <code>ALL N CHECKS PASSED</code> / <code>X/N CHECKS FAILED</code> summary, <code>$finish</code>). Phase 4 adds a triple-nested-loop GEMM reference model computed in the testbench and compared element-by-element against the hardware <code>psum</code> outputs, using a seeded <code>$random(seed)</code> for reproducible random test matrices.</li>
+  </ul>
+  <p>See <a href="docs/architecture.md">docs/architecture.md</a> for the full system diagram, register map, and cycle-accurate timing table for the final 4×4 design.</p>
+
+  <h2>Building and simulating</h2>
+  <p>RTL is verified with <strong>Questa*-Intel FPGA Starter Edition</strong>, bundled with Quartus Prime Lite 25.1 (<code>altera.com</code> downloads — installed at <code>C:\altera_lite\25.1std\questa_fse\win64\</code> on the dev machine). It's free but does require its own no-cost license file from the Intel FPGA Self Service Licensing Center, set via the <code>LM_LICENSE_FILE</code> environment variable — <code>vlog</code> (compile) works without one, <code>vsim</code> (simulate) does not.</p>
+
+  <h3>Compile and run a phase's testbench, e.g. Phase 4, from the project root</h3>
+  <pre><code>$VLIB = "C:\altera_lite\25.1std\questa_fse\win64\vlib.exe"
+$VLOG = "C:\altera_lite\25.1std\questa_fse\win64\vlog.exe"
+$VSIM = "C:\altera_lite\25.1std\questa_fse\win64\vsim.exe"
+
+&amp; $VLIB work
+&amp; $VLOG -sv phase4/rtl/systolic_array.sv phase2/rtl/pe.sv phase1/rtl/mac.sv phase4/tb/systolic_array_tb.sv
+&amp; $VSIM -c -do "run -all; quit" work.systolic_array_tb</code></pre>
+
+  <table>
+    <thead><tr><th>Testbench</th><th>RTL dependencies</th></tr></thead>
+    <tbody>
+      <tr><td><code>phase1/tb/mac_tb.sv</code></td><td><code>phase1/rtl/mac.sv</code></td></tr>
+      <tr><td><code>phase2/tb/pe_tb.sv</code></td><td><code>phase2/rtl/pe.sv</code>, <code>phase1/rtl/mac.sv</code></td></tr>
+      <tr><td><code>phase3/tb/systolic_array_2x2_tb.sv</code></td><td><code>phase3/rtl/systolic_array_2x2.sv</code>, <code>phase2/rtl/pe.sv</code>, <code>phase1/rtl/mac.sv</code></td></tr>
+      <tr><td><code>phase4/tb/systolic_array_tb.sv</code></td><td><code>phase4/rtl/systolic_array.sv</code>, <code>phase2/rtl/pe.sv</code>, <code>phase1/rtl/mac.sv</code></td></tr>
+      <tr><td><code>phase5/tb/activation_buffer_tb.sv</code></td><td><code>phase5/rtl/activation_buffer.sv</code></td></tr>
+      <tr><td><code>phase5/tb/weight_buffer_tb.sv</code></td><td><code>phase5/rtl/weight_buffer.sv</code></td></tr>
+      <tr><td><code>phase5/tb/output_buffer_tb.sv</code></td><td><code>phase5/rtl/output_buffer.sv</code></td></tr>
+      <tr><td><code>phase5/tb/feed_controller_tb.sv</code></td><td><code>phase5/rtl/feed_controller.sv</code>, <code>phase5/rtl/activation_buffer.sv</code>, <code>phase5/rtl/weight_buffer.sv</code>, <code>phase5/rtl/output_buffer.sv</code>, <code>phase4/rtl/systolic_array.sv</code>, <code>phase2/rtl/pe.sv</code>, <code>phase1/rtl/mac.sv</code></td></tr>
+      <tr><td><code>phase6/tb/gemm_controller_tb.sv</code></td><td><code>phase6/rtl/gemm_controller.sv</code>, plus everything <code>feed_controller_tb.sv</code> depends on</td></tr>
+      <tr><td><code>phase7/tb/gemm_accelerator_tb.sv</code></td><td><code>phase7/rtl/gemm_accelerator.sv</code>, plus everything <code>gemm_controller_tb.sv</code> depends on</td></tr>
+    </tbody>
+  </table>
+
+  <p><code>-sv</code> enables SystemVerilog (IEEE 1800) parsing, required for <code>always_ff</code>, <code>logic</code>, <code>typedef enum</code>, unpacked array ports, and <code>generate</code>/<code>genvar</code>.</p>
+
+  <p><strong>Icarus Verilog</strong> (<code>iverilog -g2012 ...</code>/<code>vvp</code>) is a lighter free alternative if Questa's license setup is inconvenient — the RTL and testbenches here don't use anything Questa-specific, though only the Questa run above has actually been exercised.</p>
+
+  <h2>Documentation</h2>
+  <div class="card-links">
+    <a href="docs/project_learning_roadmap.md">
+      <div class="card-title">Learning roadmap</div>
+      <div class="card-desc">The 10-phase project plan this repo follows, with completion criteria for each phase.</div>
+    </a>
+    <a href="docs/architecture.md">
+      <div class="card-title">Architecture</div>
+      <div class="card-desc">Final system design: block diagram, operational flow, sequence diagrams, register map, cycle-accurate 4×4 timing.</div>
+    </a>
+    <a href="docs/hps_integration_guide.md">
+      <div class="card-title">HPS↔FPGA integration guide</div>
+      <div class="card-desc">Practical Phase 7 build steps: gemm_accelerator.sv wrapper, Avalon-MM slave interface, Platform Designer, staged Linux software path.</div>
+    </a>
+    <a href="docs/FPGA.md">
+      <div class="card-title">FPGA.md</div>
+      <div class="card-desc">How to run the RTL simulation day-to-day, plus the real Platform Designer/Quartus hardware build: the WSL1 fix for Generate HDL, and what every compilation report file means.</div>
+    </a>
+  </div>
+
+  <footer>Tiny INT8 Edge AI Accelerator — Terasic DE1-SoC (Intel Cyclone V)</footer>
+
+</div>
+</body>
+</html>

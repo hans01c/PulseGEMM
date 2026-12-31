@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>Tiny Int8 AI Accelerator 第 1 章 從開發板到乘加單元</title>
+<link rel="stylesheet" href="handout.css">
+</head>
+<body>
+
+<!-- ===== 封面頁 ===== -->
+<section class="page opener">
+ <div class="body">
+  <svg class="glyph" viewBox="0 0 220 220" aria-hidden="true">
+    <rect x="40" y="40" width="140" height="140" rx="10" fill="none" stroke="var(--blue)" stroke-width="8"/>
+    <rect x="70" y="70" width="34" height="34" rx="8" fill="var(--orange)"/>
+    <rect x="116" y="70" width="34" height="34" rx="8" fill="var(--green)"/>
+    <path d="M104,87 h12" stroke="var(--text)" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="110" cy="150" r="10" fill="var(--purple)"/>
+  </svg>
+  <p class="course">Tiny Int8 AI Accelerator<br>第 1 章　打地基：開發板與乘加單元</p>
+  <p class="secno">1.1 – 1.2</p>
+  <h1>從一顆 LED<br>到一個會算乘法的晶片</h1>
+  <p class="lead">自己做一顆 AI 晶片聽起來很遠，但起點只是「按一個開關，點亮一顆燈」。這一章從最基本的 FPGA 開發流程開始，一路做到能正確計算 <span class="en">psum = psum + a×b</span> 的 Int8 乘加單元——這是之後所有運算的最小原子。</p>
+  <div class="goals">
+   <h3>讀完這一章，你能夠</h3>
+   <ol>
+    <li>說出 FPGA 從寫程式到點亮晶片要經過哪些步驟，以及為什麼「編譯成功」不等於「板子上正確」</li>
+    <li>解釋為什麼 AI 運算要用 Int8 而不是一般電腦常用的浮點數</li>
+    <li>看懂並驗算一個 Int8 乘加單元（MAC）的累加過程，並說出為什麼累加器要開到 32 位元</li>
+   </ol>
+  </div>
+  <div class="meta">
+   <div><span>對應內容</span>Phase 0 – Phase 1</div>
+   <div><span>閱讀時間</span>約 35 分鐘</div>
+   <div><span>練習</span>3 題，附詳解</div>
+   <div><span>先備知識</span>二進位、國中數學</div>
+  </div>
+ </div>
+</section>
+
+<!-- ===== 段落1：FPGA 開發流程 ===== -->
+<section class="page">
+ <div class="rh"><span>1.1　開發板與工具鏈</span><span>段落 1 ／ 4</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 1</p>
+  <h2>FPGA 是什麼，為什麼不直接買一顆 NPU</h2>
+
+  <p>市面上已經有很多現成的 AI 加速晶片（NPU、GPU），但這份講義的目的不是「用」加速器，而是「自己做一顆」，這樣才能真正理解加速器內部每個數字是怎麼被算出來的。<b>FPGA</b> <span class="en">Field-Programmable Gate Array</span> 是一種「電路可以重複改寫」的晶片——不像一般 CPU 已經把電路做死了，FPGA 裡面是一堆還沒接線的邏輯元件，你寫的程式（<b>硬體描述語言</b> <span class="en">HDL, Hardware Description Language</span>，這裡用 SystemVerilog）會被轉換成「怎麼接線」的設定檔，燒進晶片後，它就變成一顆真正的客製化電路。</p>
+
+  <dl class="terms">
+   <div>
+    <dt>FPGA</dt>
+    <dd>可重複燒錄的邏輯晶片，寫程式其實是在設計電路接線方式。<span class="unit">這次用的板子：Terasic DE1-SoC</span></dd>
+   </div>
+   <div>
+    <dt>HPS <span class="en">Hard Processor System</span></dt>
+    <dd>DE1-SoC 上內建的一顆真正的 ARM Cortex-A9 處理器，可以跑 Linux，和 FPGA 邏輯在同一顆晶片上。</dd>
+   </div>
+  </dl>
+
+  <figure>
+   <div class="panel">
+    <svg viewBox="0 0 626 170" role="img" aria-label="Quartus 開發流程：寫 RTL、合成、繞線、產生檔案、燒錄">
+      <g font-size="14" font-weight="600" fill="var(--text)">
+        <text x="13" y="20">寫 RTL</text>
+        <text x="153" y="20">合成</text>
+        <text x="273" y="20">繞線</text>
+        <text x="393" y="20">產生檔案</text>
+        <text x="535" y="20">燒錄</text>
+      </g>
+      <g fill="var(--blue-tint)" stroke="var(--blue)" stroke-width="1.5">
+        <rect x="13" y="36" width="110" height="46" rx="10"/>
+        <rect x="153" y="36" width="90" height="46" rx="10"/>
+        <rect x="273" y="36" width="90" height="46" rx="10"/>
+        <rect x="393" y="36" width="110" height="46" rx="10"/>
+        <rect x="535" y="36" width="78" height="46" rx="10"/>
+      </g>
+      <g font-size="13" fill="var(--blue-ink)" text-anchor="middle">
+        <text x="68" y="64">SystemVerilog</text>
+        <text x="198" y="64">Synthesis</text>
+        <text x="318" y="64">Place&amp;Route</text>
+        <text x="448" y="64">.sof 檔</text>
+        <text x="574" y="64">JTAG</text>
+      </g>
+      <g stroke="var(--axis)" stroke-width="1.5" fill="none" marker-end="url(#arrow1)">
+        <path d="M123,59 H153"/><path d="M243,59 H273"/><path d="M363,59 H393"/><path d="M503,59 H535"/>
+      </g>
+      <defs><marker id="arrow1" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--axis)"/></marker></defs>
+      <g font-size="12.5" fill="var(--text-2)">
+        <text x="13" y="110">檢查：語法對不對</text>
+        <text x="153" y="110">檢查：邏輯對不對</text>
+        <text x="273" y="110">檢查：時序來不來得及</text>
+        <text x="393" y="128">把接線方式打包成設定檔</text>
+        <text x="500" y="146" text-anchor="end">透過 USB-Blaster 寫入晶片</text>
+      </g>
+    </svg>
+   </div>
+   <figcaption><b>圖 1</b>Quartus 的編譯流程有好幾個獨立階段，每一關檢查的錯誤類型都不一樣：合成只管邏輯對不對，繞線才管時序來不來得及。</figcaption>
+  </figure>
+
+  <p><mark>「編譯成功」只代表語法和邏輯過關，不代表板子上的行為是對的。</mark>這兩件事要分開驗收：先看編譯報告有沒有錯誤，再實際上板測試。</p>
+ </div>
+ <div class="pn">2</div>
+</section>
+
+<!-- ===== 段落1 續：pin assignment + 第一個練習 ===== -->
+<section class="page">
+ <div class="rh"><span>1.1　開發板與工具鏈</span><span>段落 1 ／ 4</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 1（續）</p>
+  <h2>為什麼程式對了，燈還是不會亮</h2>
+
+  <p>FPGA 晶片有幾百個實體接腳，你的程式裡寫的 <code>sw0</code>、<code>led0</code> 只是「名字」，晶片不知道這些名字對應到板子上哪一根腳。<b>腳位指定</b> <span class="en">pin assignment</span> 就是把模組裡的訊號名稱，對應到晶片上實際的接腳編號——這份對應表由開發板廠商（Terasic）在參考手冊裡公告。腳位指定錯了，設計照樣編譯成功，只是燒進板子後開關按了燈也不會亮，因為訊號接到了完全不相關的腳位上。</p>
+
+  <aside class="note warn">
+   <p class="label">留意</p>
+   <p>「編譯成功」「燒錄成功」「板子上行為正確」是三件不同的事，初學者最容易把前兩個當成最終驗收標準，跳過第三個。</p>
+  </aside>
+
+  <p>第一個真正的硬體練習只有兩步：第一步讓一個實體開關 <code>SW0</code> 直接控制一顆燈 <code>LED0</code>（純組合邏輯，沒有時脈）；第二步做一個「計數器」，用 FPGA 的時脈持續驅動一顆燈閃爍。</p>
+
+  <div class="formula">
+   <div class="eq"><span class="v purple">計數器</span><span class="op">每個時脈 +1</span></div>
+   <div class="tex">\text{counter} \leftarrow \text{counter} + 1 \quad (\text{每個 } \texttt{posedge clk})</div>
+   <div class="eq-en">always_ff @(posedge clk) counter <= counter + 1;</div>
+  </div>
+
+  <p>FPGA 的時脈通常是數十 MHz（DE1-SoC 板上是 50 MHz，也就是一秒跳動 5000 萬次），如果直接把計數器最低位接到燈上，燈閃爍的速度遠超過人眼能分辨的範圍，看起來就像一直亮著。解法是接計數器<b>比較高的那一位</b>——例如第 25 位，閃爍頻率就會被除到人眼看得出來的範圍。</p>
+
+  <aside class="note life">
+   <p class="label">生活中</p>
+   <p>這跟老式日光燈用 60 Hz 交流電卻感覺不到閃爍是同一個道理：頻率太高，人眼的反應時間跟不上，只是這裡的方向反過來——我們是故意把一個過快的訊號「降速」到人眼看得見。</p>
+  </aside>
+ </div>
+ <div class="pn">3</div>
+</section>
+
+<!-- ===== 段落2：Int8 與量化動機 ===== -->
+<section class="page">
+ <div class="rh"><span>1.2　為什麼是 Int8</span><span>段落 2 ／ 4</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 2</p>
+  <h2>AI 模型本來用小數，為什麼要換成整數</h2>
+
+  <p>訓練一個神經網路時，電腦幾乎都用 32 位元浮點數（<b>float32</b>）存權重和中間結果，因為訓練需要很精細的梯度調整。但手機、感測器這類<b>邊緣裝置</b> <span class="en">edge device</span> 的晶片面積、電量都很有限，硬體上做一次 float32 乘法比做一次 8 位元整數乘法貴得多——需要更多電路、更多時間、更多電。於是推論（不是訓練，只是「用」模型）階段常把數字<b>量化</b> <span class="en">quantization</span> 成 8 位元整數（<b>Int8</b>），犧牲一點精度，換來乘法電路小很多、速度快很多、耗電少很多。</p>
+
+  <dl class="terms">
+   <div>
+    <dt>Int8</dt>
+    <dd>用 8 個位元存一個整數，帶正負號範圍是 −128 到 127。<span class="unit">本專案的 a、b 都是 Int8</span></dd>
+   </div>
+   <div>
+    <dt>量化 <span class="en">quantization</span></dt>
+    <dd>把浮點數字映射成整數字，用一個固定的縮放係數換算回原來的量級。</dd>
+   </div>
+  </dl>
+
+  <figure>
+   <div class="panel">
+    <svg viewBox="0 0 626 140" role="img" aria-label="float32 乘法器電路比 int8 乘法器大很多">
+      <g font-size="14" font-weight="600" fill="var(--text)">
+        <text x="40" y="20">float32 乘法器</text>
+        <text x="420" y="20">int8 乘法器</text>
+      </g>
+      <rect x="20" y="34" width="220" height="86" rx="12" fill="var(--orange-tint)" stroke="var(--orange)" stroke-width="1.5"/>
+      <rect x="400" y="70" width="70" height="50" rx="10" fill="var(--blue-tint)" stroke="var(--blue)" stroke-width="1.5"/>
+      <g font-size="13" fill="var(--text-2)" text-anchor="middle">
+        <text x="130" y="82">面積大</text>
+        <text x="130" y="100">功耗高</text>
+        <text x="435" y="100">小、快、省電</text>
+      </g>
+    </svg>
+   </div>
+   <figcaption><b>圖 2</b>示意圖：float32 乘法器需要處理指數和小數位的對齊，電路複雜度遠高於單純的 8 位元整數乘法器，面積差距不是「省一點」而是「省一個量級」。</figcaption>
+  </figure>
+
+  <p><mark>Int8 不是「湊合著用」，是邊緣 AI 加速器的主流選擇</mark>——本專案從第一個模組開始就直接用 Int8，而不是先做 float 版本再量化，因為這整個系列的目標就是一顆 Int8 加速器。</p>
+ </div>
+ <div class="pn">4</div>
+</section>
+
+<!-- ===== 段落3：MAC 定義+圖解+公式 ===== -->
+<section class="page">
+ <div class="rh"><span>1.2　乘加單元</span><span>段落 3 ／ 4</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 3</p>
+  <h2>MAC：所有運算最後都化約成它</h2>
+
+  <p>不管是一次矩陣乘法，還是一整層神經網路，最底層都是同一個動作重複很多次：「乘起來，加上去」。這個動作叫<b>乘加</b> <span class="en">MAC, Multiply-Accumulate</span>：把兩個數相乘，加進一個不斷累積的和。</p>
+
+  <div class="formula">
+   <div class="eq"><span class="v green">累加和</span><span class="op">←</span><span class="v green">累加和</span><span class="op">+</span><span class="v blue">a</span><span class="op">×</span><span class="v orange">b</span></div>
+   <div class="tex">\cG{psum} \leftarrow \cG{psum} + \cB{a} \times \cO{b}</div>
+   <div class="eq-en">psum <= psum + a * b;</div>
+  </div>
+
+  <figure>
+   <div class="panel">
+    <svg viewBox="0 0 626 150" role="img" aria-label="MAC 資料流：a 和 b 相乘後加進 psum 暫存器">
+      <g font-size="14" fill="var(--text)">
+        <text x="20" y="40" fill="var(--blue-ink)">a</text>
+        <text x="20" y="100" fill="var(--orange-ink)">b</text>
+      </g>
+      <circle cx="70" cy="70" r="30" fill="none" stroke="var(--text-2)" stroke-width="1.5"/>
+      <text x="70" y="76" text-anchor="middle" font-size="18" fill="var(--text)">×</text>
+      <path d="M46,40 L62,55 M46,100 L62,85" stroke="var(--axis)" stroke-width="1.5" fill="none"/>
+      <path d="M100,70 H160" stroke="var(--axis)" stroke-width="1.5" marker-end="url(#arrow2)"/>
+      <text x="125" y="60" font-size="13" fill="var(--text-2)" text-anchor="middle">product</text>
+      <circle cx="195" cy="70" r="30" fill="none" stroke="var(--text-2)" stroke-width="1.5"/>
+      <text x="195" y="76" text-anchor="middle" font-size="18" fill="var(--text)">+</text>
+      <path d="M225,70 H290" stroke="var(--axis)" stroke-width="1.5" marker-end="url(#arrow2)"/>
+      <rect x="300" y="40" width="130" height="60" rx="10" fill="var(--green-tint)" stroke="var(--green)" stroke-width="1.5"/>
+      <text x="365" y="75" text-anchor="middle" font-size="16" fill="var(--green-ink)">psum</text>
+      <path d="M300,110 C250,130 230,100 195,100" stroke="var(--green)" stroke-width="1.5" fill="none" marker-end="url(#arrow2)"/>
+      <text x="245" y="128" font-size="12" fill="var(--text-2)">回授：加上一拍的累加值</text>
+      <defs><marker id="arrow2" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--axis)"/></marker></defs>
+    </svg>
+   </div>
+   <figcaption><b>圖 3</b>每個時脈邊緣：a 和 b 先相乘，結果加上 psum 暫存器「目前」的值，寫回 psum——下一拍 psum 又會被同一條路徑再更新一次。</figcaption>
+  </figure>
+
+  <p>這個暫存器 <code>psum</code> 是<b>累加器</b> <span class="en">accumulator</span>，它不會每拍清空，而是持續累積，直到外部訊號要它清零或重新開始。</p>
+ </div>
+ <div class="pn">5</div>
+</section>
+
+<!-- ===== 段落4：例題 + 溢位/位寬 ===== -->
+<section class="page">
+ <div class="rh"><span>1.2　乘加單元</span><span>段落 4 ／ 4</span></div>
+ <div class="body">
+  <section class="example">
+   <p class="tag">例題 1<span class="lv">roadmap Phase 1 驗收案例</span></p>
+   <p class="q">MAC 單元連續三拍輸入 (a,b) = (1,4)、(2,5)、(3,6)，每拍都累加（不清零）。第三拍結束後 psum 是多少？</p>
+   <dl class="given">
+    <dt>已知</dt><dd>三組 (a,b)，每拍都 en=1、clear=0</dd>
+    <dt>要求</dt><dd>第三拍結束時的 psum</dd>
+    <dt>想法</dt><dd>每拍各自算出乘積，三個乘積依序累加上去。</dd>
+   </dl>
+   <ol class="steps">
+    <li><p class="st">算出每拍的乘積</p><p class="work">1×4 = 4　　2×5 = 10　　3×6 = 18</p></li>
+    <li><p class="st">依序累加</p><p class="work">psum: 0 → 0+4=4 → 4+10=14 → 14+18=<span class="result">32</span></p></li>
+    <li><p class="st">檢查答案合不合理</p><p>三個乘積直接加總：4+10+18 = 32，和逐拍累加的結果一致。</p></li>
+   </ol>
+  </section>
+
+  <h3>為什麼累加器要開到 32 位元</h3>
+  <p>a、b 都是 Int8，範圍 −128 到 127。最極端的乘積發生在兩個最大負數相乘：</p>
+  <div class="formula">
+   <div class="tex">(-128) \times (-128) = 16384</div>
+  </div>
+  <p>16384 已經超過 8 位元能表示的範圍（8 位元整數最大才到幾百），所以乘積至少要留 16 位元（<code>2×DATA_WIDTH</code>）才不會截斷。而 <code>psum</code> 還要繼續累加很多筆乘積（一整條矩陣乘法的 reduction 維度），所以再放大到 32 位元，才不會在累加很多次之後發生<b>溢位</b> <span class="en">overflow</span>（數字超出能表示的範圍，結果變成亂碼般的錯誤數字）。</p>
+
+  <aside class="note warn">
+   <p class="label">留意</p>
+   <p><code>clear</code> 是同步訊號，只在下一個時脈邊緣生效；<code>rst_n</code> 是非同步重置，訊號一變就立刻把 psum 清零，不等時脈。兩者弄混是新手常犯的錯。</p>
+  </aside>
+ </div>
+ <div class="pn">6</div>
+</section>
+
+<!-- ===== 練習頁 ===== -->
+<section class="page">
+ <div class="rh"><span>1　打地基</span><span>練習 1–3</span></div>
+ <div class="body">
+  <p class="eyebrow">練習</p>
+  <h2 class="tight">換你試試</h2>
+  <p class="dim">先自己算，算完再翻到下一頁對答案。</p>
+
+  <section class="practice">
+   <p class="tag">練習 1<span class="lv">基本</span></p>
+   <p class="q">MAC 單元在 psum=0 的狀態下，輸入一拍 (a,b) = (6, 7)，en=1。這拍結束後 psum 是多少？</p>
+   <div class="write s"><div class="ans">答<i></i></div></div>
+  </section>
+  <section class="practice">
+   <p class="tag">練習 2<span class="lv">觀念</span></p>
+   <p class="q">某一拍 <code>clear=1</code> 且 <code>en=1</code> 同時發生。根據 mac.sv 的設計，這拍結束後 psum 會是多少？為什麼（哪個訊號優先）？</p>
+   <div class="write m"></div>
+  </section>
+  <section class="practice">
+   <p class="tag">練習 3<span class="lv">變化</span></p>
+   <p class="q">承練習 1，psum 已經是前一題算出的值。下一拍輸入 (a,b) = (-5, 9)，en=1，clear=0。這拍結束後 psum 是多少？</p>
+   <div class="write s"><div class="ans">答<i></i></div></div>
+  </section>
+ </div>
+ <div class="pn">7</div>
+</section>
+
+<!-- ===== 解答頁 ===== -->
+<section class="page">
+ <div class="rh"><span>1　打地基</span><span>解答 1–3</span></div>
+ <div class="body">
+  <p class="eyebrow quiet">解答</p>
+  <h2>練習 1–3</h2>
+
+  <section class="answer">
+   <p class="tag">練習 1</p>
+   <p class="final">42</p>
+   <p class="work">6 × 7 = 42，psum 原本是 0，0 + 42 = 42。</p>
+  </section>
+  <section class="answer">
+   <p class="tag">練習 2</p>
+   <p class="final">psum = 0</p>
+   <p>看 mac.sv 的 always_ff：<code>if (clear) psum &lt;= 0; else if (en) ...</code>——clear 的判斷寫在 en 前面，兩者同時為真時 clear 先生效，這拍直接清零，不會先加後清。</p>
+  </section>
+  <section class="answer">
+   <p class="tag">練習 3</p>
+   <p class="final">-3</p>
+   <p class="work">(-5) × 9 = -45；psum 承練習 1 是 42；42 + (-45) = -3。</p>
+  </section>
+
+  <div class="back">
+   <h3>寫錯了？回頭看這裡</h3>
+   <table>
+    <tr><td style="width:9em">練習 1、3</td><td>重看第 5 頁的例題 1，確認累加是「上一拍的 psum + 這拍的乘積」。</td></tr>
+    <tr><td>練習 2</td><td>重看第 6 頁「clear 優先於 en」，以及 mac.sv 第 34–39 行的 if/else 順序。</td></tr>
+   </table>
+  </div>
+ </div>
+ <div class="pn">8</div>
+</section>
+
+<!-- ===== 複習頁 ===== -->
+<section class="page">
+ <div class="rh"><span>1　打地基</span><span>本章重點</span></div>
+ <div class="body">
+  <p class="eyebrow">複習</p>
+  <h2>本章重點</h2>
+  <ol class="keypoints">
+   <li>FPGA 的開發流程有多個獨立階段，<b>編譯成功</b>只代表語法與邏輯過關，不保證板子上行為正確。</li>
+   <li><b>Int8</b> 用小一個量級的乘法電路換取速度與功耗，是邊緣 AI 加速器的主流選擇。</li>
+   <li><b>MAC</b> 是所有矩陣乘法、神經網路運算的最小原子：<code>psum &lt;= psum + a*b</code>。</li>
+   <li>累加器要留 32 位元寬，才不會在多次累加後<b>溢位</b>。</li>
+   <li><code>clear</code>（同步）優先於 <code>en</code>；<code>rst_n</code>（非同步）優先於兩者。</li>
+  </ol>
+
+  <h3>公式一覽</h3>
+  <div class="fsheet">
+   <div class="row"><span class="lbl">乘加</span><div class="tex">\cG{psum} \leftarrow \cG{psum} + \cB{a} \times \cO{b}</div></div>
+   <div class="row"><span class="lbl">Int8 最大乘積</span><div class="tex">(-128)\times(-128)=16384</div></div>
+  </div>
+
+ </div>
+ <div class="pn">9</div>
+</section>
+
+<!-- ===== 複習頁（續） ===== -->
+<section class="page">
+ <div class="rh"><span>1　打地基</span><span>自我檢查／術語對照</span></div>
+ <div class="body">
+  <h3 style="margin-top:0">自我檢查</h3>
+  <ul class="check">
+   <li>我能說出「編譯成功」和「板子上正確」為什麼是兩件事</li>
+   <li>我能解釋累加器為什麼要開到 32 位元，而不是跟 a、b 一樣是 8 位元</li>
+   <li>我能不看例題，獨立算出一串 MAC 累加的結果</li>
+  </ul>
+
+  <h3>術語對照</h3>
+  <table style="margin-top:10pt">
+   <tr><th style="width:26%">中文</th><th style="width:34%">English</th><th>一句話</th></tr>
+   <tr><td><b>乘加單元</b></td><td>MAC</td><td>psum += a×b，所有運算的最小原子</td></tr>
+   <tr><td><b>累加器</b></td><td>accumulator</td><td>持續累積和的暫存器</td></tr>
+   <tr><td><b>量化</b></td><td>quantization</td><td>把浮點數映射成整數</td></tr>
+   <tr><td><b>溢位</b></td><td>overflow</td><td>數字超出位寬能表示的範圍</td></tr>
+   <tr><td><b>腳位指定</b></td><td>pin assignment</td><td>訊號名稱對應到實體接腳</td></tr>
+  </table>
+
+  <aside class="note next">
+   <p class="label">下一章　處理單元 PE</p>
+   <p>一顆 MAC 只能算一個數字。要怎麼把很多顆 MAC 接起來，變成一個可以一次處理一整排資料的「處理單元」？</p>
+  </aside>
+ </div>
+ <div class="pn">10</div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>Tiny Int8 AI Accelerator 第 3 章 2×2 Systolic Array</title>
+<link rel="stylesheet" href="handout.css">
+</head>
+<body>
+
+<!-- ===== 封面頁 ===== -->
+<section class="page opener">
+ <div class="body">
+  <svg class="glyph" viewBox="0 0 220 220" aria-hidden="true">
+    <g fill="var(--blue)"><rect x="40" y="40" width="50" height="50" rx="10"/><rect x="130" y="40" width="50" height="50" rx="10"/></g>
+    <g fill="var(--orange)"><rect x="40" y="130" width="50" height="50" rx="10"/><rect x="130" y="130" width="50" height="50" rx="10"/></g>
+    <path d="M110,65 H120 M110,155 H120 M65,110 V120 M155,110 V120" stroke="var(--purple)" stroke-width="6" stroke-linecap="round"/>
+  </svg>
+  <p class="course">Tiny Int8 AI Accelerator<br>第 3 章　把 PE 排成格子</p>
+  <p class="secno">3.1</p>
+  <h1>2×2 Systolic Array：<br>為什麼不能同時把資料全部塞進去</h1>
+  <p class="lead">把 4 顆 PE 排成 2×2 的格子，直覺上應該把矩陣 A、B 的元素一次全部送進去就能算出乘積——但這樣做出來的答案是錯的，而且錯得不會讓你警覺（沒有報錯，只是數字不對）。這一章要搞懂真正的原因，以及怎麼修正它。</p>
+  <div class="goals">
+   <h3>讀完這一節，你能夠</h3>
+   <ol>
+    <li>說出為什麼「同時塞資料」只有對角線上的 PE 算得對</li>
+    <li>解釋並套用「斜向餵料」skew 的規則：第 i 列晚 i 拍、第 j 欄晚 j 拍</li>
+    <li>手動追蹤 2×2 矩陣乘法在陣列裡逐拍的資料流動，驗證四個輸出都正確</li>
+   </ol>
+  </div>
+  <div class="meta">
+   <div><span>對應內容</span>Phase 3</div>
+   <div><span>閱讀時間</span>約 35 分鐘</div>
+   <div><span>練習</span>3 題，附詳解</div>
+   <div><span>先備知識</span>第 1–2 章、矩陣乘法</div>
+  </div>
+ </div>
+</section>
+
+<!-- ===== 段落1：矩陣乘法回顧 + 陣列結構 ===== -->
+<section class="page">
+ <div class="rh"><span>3.1　2×2 Systolic Array</span><span>段落 1 ／ 4</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 1</p>
+  <h2>先搞懂要算什麼，再談怎麼排硬體</h2>
+
+  <p>矩陣乘法 <span class="en">C = A × B</span> 裡，輸出矩陣 C 的每一格 <code>C[i][j]</code> 都是「A 的第 i 列」和「B 的第 j 欄」逐項相乘再加總：</p>
+
+  <div class="formula">
+   <div class="eq"><span class="v green">C[i][j]</span><span class="op">=</span><span class="op">Σₖ</span><span class="v blue">A[i][k]</span><span class="op">×</span><span class="v orange">B[k][j]</span></div>
+   <div class="tex">\cG{C[i][j]} = \sum_k \cB{A[i][k]} \times \cO{B[k][j]}</div>
+  </div>
+
+  <p>這正好是一串 MAC 累加——第 2 章的 PE 剛好能做這件事。把 4 顆 PE 排成 2×2 格子，讓 <code>PE[i][j]</code> 負責算 <code>C[i][j]</code>；A 的資料從左邊橫向流入、往右傳，B 的資料從上面縱向流入、往下傳。</p>
+
+  <figure>
+   <div class="panel">
+    <svg viewBox="0 0 626 220" role="img" aria-label="2x2 PE 陣列：A 從左邊流入往右傳，B 從上面流入往下傳">
+      <text x="200" y="18" font-size="13" fill="var(--orange-ink)">B0</text>
+      <text x="340" y="18" font-size="13" fill="var(--orange-ink)">B1</text>
+      <path d="M210,26 V58 M350,26 V58" stroke="var(--orange)" stroke-width="2" marker-end="url(#a4)"/>
+      <text x="100" y="80" font-size="13" fill="var(--blue-ink)">A0</text>
+      <path d="M130,75 H168" stroke="var(--blue)" stroke-width="2" marker-end="url(#a4)"/>
+      <rect x="168" y="58" width="84" height="46" rx="10" fill="var(--green-tint)" stroke="var(--green)" stroke-width="1.5"/>
+      <text x="210" y="86" text-anchor="middle" font-size="13" fill="var(--green-ink)">PE00</text>
+      <path d="M252,80 H308" stroke="var(--blue)" stroke-width="2" marker-end="url(#a4)"/>
+      <rect x="308" y="58" width="84" height="46" rx="10" fill="var(--green-tint)" stroke="var(--green)" stroke-width="1.5"/>
+      <text x="350" y="86" text-anchor="middle" font-size="13" fill="var(--green-ink)">PE01</text>
+      <text x="100" y="170" font-size="13" fill="var(--blue-ink)">A1</text>
+      <path d="M130,165 H168" stroke="var(--blue)" stroke-width="2" marker-end="url(#a4)"/>
+      <rect x="168" y="148" width="84" height="46" rx="10" fill="var(--green-tint)" stroke="var(--green)" stroke-width="1.5"/>
+      <text x="210" y="176" text-anchor="middle" font-size="13" fill="var(--green-ink)">PE10</text>
+      <path d="M252,170 H308" stroke="var(--blue)" stroke-width="2" marker-end="url(#a4)"/>
+      <rect x="308" y="148" width="84" height="46" rx="10" fill="var(--green-tint)" stroke="var(--green)" stroke-width="1.5"/>
+      <text x="350" y="176" text-anchor="middle" font-size="13" fill="var(--green-ink)">PE11</text>
+      <path d="M210,104 V148 M350,104 V148" stroke="var(--orange)" stroke-width="2" marker-end="url(#a4)"/>
+      <defs><marker id="a4" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--text-2)"/></marker></defs>
+    </svg>
+   </div>
+   <figcaption><b>圖 1</b>PE[i][j] 固定負責輸出 C[i][j]：A 的第 i 列橫向流入該列的每顆 PE，B 的第 j 欄縱向流入該欄的每顆 PE。</figcaption>
+  </figure>
+ </div>
+ <div class="pn">2</div>
+</section>
+
+<!-- ===== 段落2：關鍵問題 — 同時塞資料為什麼錯 ===== -->
+<section class="page">
+ <div class="rh"><span>3.1　2×2 Systolic Array</span><span>段落 2 ／ 4</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 2　關鍵問題</p>
+  <h2>同一拍把 A、B 全部塞進去，哪裡出錯了</h2>
+
+  <p>直覺的做法：第 1 拍，把 A0、A1 同時從左邊送進去，B0、B1 同時從上面送進去。但第 2 章學過，A 每經過一顆 PE 要花<b>一拍</b>才會轉手到下一顆。所以 A 要走到 PE[i][j] 需要 <b>j 拍</b>（横向走了 j 步）；B 要走到 PE[i][j] 需要 <b>i 拍</b>（縱向走了 i 步）。</p>
+
+  <p>PE[i][j] 要正確計算 <code>A[i][k]×B[k][j]</code>，必須讓 <code>A[i][k]</code> 和 <code>B[k][j]</code> <b>同一拍同時</b>抵達。如果兩者都在第 0 拍出發，抵達 PE[i][j] 的時間分別是「第 j 拍」和「第 i 拍」——只有 <code>i=j</code>（對角線）時這兩個時間才相等！</p>
+
+  <figure>
+   <div class="panel">
+    <svg viewBox="0 0 626 130" role="img" aria-label="同時出發時，PE01 收到的 A 和 B 抵達時間不一致">
+      <text x="13" y="16" font-size="13" fill="var(--text-2)">PE01（i=0, j=1）：A 走 1 步抵達（第 1 拍），B 走 0 步抵達（第 0 拍）——錯開了</text>
+      <rect x="13" y="30" width="80" height="30" rx="6" fill="var(--blue-tint)" stroke="var(--blue)"/>
+      <text x="53" y="50" text-anchor="middle" font-size="12" fill="var(--blue-ink)">A 第1拍到</text>
+      <rect x="110" y="30" width="80" height="30" rx="6" fill="var(--orange-tint)" stroke="var(--orange)"/>
+      <text x="150" y="50" text-anchor="middle" font-size="12" fill="var(--orange-ink)">B 第0拍到</text>
+      <text x="220" y="50" font-size="20" fill="var(--pink-ink)">≠</text>
+      <text x="13" y="90" font-size="13" fill="var(--text-2)">PE00（i=0, j=0）：A 走 0 步，B 走 0 步——剛好都第 0 拍到，答案「碰巧」是對的</text>
+    </svg>
+   </div>
+   <figcaption><b>圖 2</b>非對角線的 PE 會把不同時間點的 A、B 湊在一起相乘，算出的乘積參數不對，但電路不會因此報錯，只是悄悄算出錯誤答案。</figcaption>
+  </figure>
+
+  <p><mark>這是整個 systolic array 設計裡最重要、最不直覺的一點：陣列不會主動告訴你算錯了。</mark>roadmap 的 testbench 特地做了一個「故意關掉 skew」的測試，就是要親眼看見這個錯誤長什麼樣子。</p>
+ </div>
+ <div class="pn">3</div>
+</section>
+
+<!-- ===== 段落3：skew 公式 + 例題 ===== -->
+<section class="page">
+ <div class="rh"><span>3.1　2×2 Systolic Array</span><span>段落 3 ／ 4</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 3　解法</p>
+  <h2>斜向餵料 Skew：讓慢的早點出發</h2>
+
+  <p>解法很直接：既然 B 到第 i 列要花 i 拍、A 到第 j 欄要花 j 拍，那就讓第 i 列的 A <b>晚 i 拍出發</b>，第 j 欄的 B <b>晚 j 拍出發</b>——這樣兩者各自的「出發時間＋走的拍數」就會永遠相等，同時抵達任何一顆 PE。</p>
+
+  <div class="formula">
+   <div class="eq"><span class="v blue">A 第 i 列</span><span class="op">晚</span><span class="v pink">i 拍</span><span class="op">出發　／　</span><span class="v orange">B 第 j 欄</span><span class="op">晚</span><span class="v pink">j 拍</span><span class="op">出發</span></div>
+   <div class="tex">\cB{A}\text{ row } i \to \text{delay } \cP{i}\text{ cycles}, \quad \cO{B}\text{ col } j \to \text{delay } \cP{j}\text{ cycles}</div>
+  </div>
+
+  <section class="example">
+   <p class="tag">例題 1<span class="lv">roadmap Phase 3 驗收案例</span></p>
+   <p class="q">A=[[1,2],[3,4]]，B=[[5,6],[7,8]]。求 C=A×B，並說明 skew 後 A1（第 2 列）、B1（第 2 欄）分別晚幾拍出發。</p>
+   <dl class="given">
+    <dt>已知</dt><dd>2×2 矩陣 A、B（索引從 0 開始，A0/B0 是第 1 列/欄）</dd>
+    <dt>要求</dt><dd>C 矩陣，以及 skew 延遲拍數</dd>
+    <dt>想法</dt><dd>C[i][j] = A 第 i 列 內積 B 第 j 欄；skew 延遲 = 列號/欄號本身。</dd>
+   </dl>
+   <ol class="steps">
+    <li><p class="st">算 C[0][0]</p><p class="work">1×5 + 2×7 = 5+14 = 19</p></li>
+    <li><p class="st">算 C[0][1]</p><p class="work">1×6 + 2×8 = 6+16 = 22</p></li>
+    <li><p class="st">算 C[1][0]</p><p class="work">3×5 + 4×7 = 15+28 = 43</p></li>
+    <li><p class="st">算 C[1][1]</p><p class="work">3×6 + 4×8 = 18+32 = 50</p></li>
+    <li><p class="st">套用 skew 規則</p><p class="work">A1（i=1）晚 <span class="result">1 拍</span>出發；B1（j=1）晚 <span class="result">1 拍</span>出發；A0、B0（i=j=0）第 0 拍就出發</p></li>
+   </ol>
+  </section>
+  <p>所以 <code>C = [[19,22],[43,50]]</code>，跟 roadmap 給的驗收答案一致。</p>
+ </div>
+ <div class="pn">4</div>
+</section>
+
+<!-- ===== 段落4：output-stationary + 區域連線 ===== -->
+<section class="page">
+ <div class="rh"><span>3.1　2×2 Systolic Array</span><span>段落 4 ／ 4</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 4</p>
+  <h2>兩個順手學到的設計原則</h2>
+
+  <dl class="terms">
+   <div>
+    <dt>輸出駐留 <span class="en">output-stationary</span></dt>
+    <dd>psum 固定待在算它的那顆 PE 裡，從頭到尾不搬移；只有 A、B 在陣列裡流動。這樣陣列才能一路累加完整個 reduction（k 維度），不必把中途的部分和搬進搬出。</dd>
+   </div>
+   <div>
+    <dt>區域連線 <span class="en">local interconnect</span></dt>
+    <dd>每顆 PE 只跟左右、上下的鄰居有實體接線，沒有任何一顆 PE 直接連到整個陣列。</dd>
+   </div>
+  </dl>
+
+  <p>區域連線這件事，是 systolic array 能做大、能跑高時脈的物理原因：如果設計成「每顆 PE 都要能直接拿到任何一筆資料」（<b>全連接</b> <span class="en">crossbar</span>），接線數量會隨陣列大小爆炸性成長，實體佈線會變得又長又擠，時脈自然拉不高。而這裡每顆 PE 的接線長度都一樣短，不管陣列多大都不會變長。</p>
+
+  <aside class="note warn">
+   <p class="label">留意</p>
+   <p>skew 的延遲拍數是「列號／欄號本身」，不是「列號／欄號 × 某個常數」。數矩陣索引時記得從 0 開始算，對角線 PE（i=j）的延遲一定相等，這也是為什麼它「不用 skew 也會碰巧算對」。</p>
+  </aside>
+ </div>
+ <div class="pn">5</div>
+</section>
+
+<!-- ===== 練習頁 ===== -->
+<section class="page">
+ <div class="rh"><span>3　2×2 Systolic Array</span><span>練習 1–3</span></div>
+ <div class="body">
+  <p class="eyebrow">練習</p>
+  <h2 class="tight">換你試試</h2>
+  <p class="dim">先自己算，算完再翻到下一頁對答案。</p>
+
+  <section class="practice">
+   <p class="tag">練習 1<span class="lv">基本</span></p>
+   <p class="q">A=[[2,0],[1,3]]，B=[[1,1],[0,2]]。求 C=A×B。</p>
+   <div class="write m"></div>
+  </section>
+  <section class="practice">
+   <p class="tag">練習 2<span class="lv">觀念</span></p>
+   <p class="q">如果陣列改成 3×3，PE[2][1] 的 A 要晚幾拍出發？B 要晚幾拍出發？兩者何時會相等？</p>
+   <div class="write m"></div>
+  </section>
+  <section class="practice">
+   <p class="tag">練習 3<span class="lv">綜合</span></p>
+   <p class="q">如果不小心把 skew 規則寫反（A 第 i 列晚 j 拍，B 第 j 欄晚 i 拍），哪些 PE 的答案仍然會碰巧正確？為什麼？</p>
+   <div class="write m"></div>
+  </section>
+ </div>
+ <div class="pn">6</div>
+</section>
+
+<!-- ===== 解答頁 ===== -->
+<section class="page">
+ <div class="rh"><span>3　2×2 Systolic Array</span><span>解答 1–3</span></div>
+ <div class="body">
+  <p class="eyebrow quiet">解答</p>
+  <h2>練習 1–3</h2>
+
+  <section class="answer">
+   <p class="tag">練習 1</p>
+   <p class="final">C = [[2,2],[1,7]]</p>
+   <p class="work">C00=2×1+0×0=2　C01=2×1+0×2=2　C10=1×1+3×0=1　C11=1×1+3×2=7</p>
+  </section>
+  <section class="answer">
+   <p class="tag">練習 2</p>
+   <p class="final">A 晚 1 拍，B 晚 2 拍，兩者不相等</p>
+   <p>PE[2][1] 的 i=2（列）、j=1（欄）：A 第 i 列晚 i=2 拍，B 第 j 欄晚 j=1 拍。因為 i≠j，兩者本來就不會同時抵達這顆 PE——這正是非對角線 PE 需要 skew 補償的典型情況。</p>
+  </section>
+  <section class="answer">
+   <p class="tag">練習 3</p>
+   <p class="final">仍然只有對角線（i=j）的 PE 答案正確</p>
+   <p>把 skew 規則寫反，A 的延遲變成 j、B 的延遲變成 i——跟完全不做 skew（兩者都在第 0 拍出發、各自走 j 步、i 步抵達）其實是同一種錯誤分布，仍然只有 i=j 時延遲碰巧相等。</p>
+  </section>
+
+  <div class="back">
+   <h3>寫錯了？回頭看這裡</h3>
+   <table>
+    <tr><td style="width:9em">練習 1</td><td>重看第 4 頁例題 1 的逐格計算方式。</td></tr>
+    <tr><td>練習 2、3</td><td>重看第 4 頁的 skew 公式與第 3 頁圖 2 的錯開情形。</td></tr>
+   </table>
+  </div>
+ </div>
+ <div class="pn">7</div>
+</section>
+
+<!-- ===== 複習頁 1/2 ===== -->
+<section class="page">
+ <div class="rh"><span>3　2×2 Systolic Array</span><span>本章重點</span></div>
+ <div class="body">
+  <p class="eyebrow">複習</p>
+  <h2>本章重點</h2>
+  <ol class="keypoints">
+   <li>同一拍把整個矩陣塞進陣列，只有<b>對角線</b>（i=j）的 PE 答案是對的，其餘悄悄算錯，不會報錯。</li>
+   <li>原因：A 走到 PE[i][j] 要 j 拍，B 要 i 拍，兩者在 i≠j 時天生不同步。</li>
+   <li><b>斜向餵料</b> skew：A 第 i 列晚 i 拍出發、B 第 j 欄晚 j 拍出發，補平這個時間差。</li>
+   <li><b>輸出駐留</b>：psum 固定留在原地，只有 A、B 在陣列裡流動。</li>
+   <li><b>區域連線</b>：每顆 PE 只接鄰居，接線長度不隨陣列變大而變長，這是能把陣列做大、跑高時脈的物理基礎。</li>
+  </ol>
+
+  <h3>公式一覽</h3>
+  <div class="fsheet">
+   <div class="row"><span class="lbl">矩陣乘法</span><div class="tex">\cG{C[i][j]} = \sum_k \cB{A[i][k]}\times\cO{B[k][j]}</div></div>
+   <div class="row"><span class="lbl">skew 延遲</span><div class="tex">\cB{A}\text{ row }i \to \cP{i}\text{ 拍}, \ \cO{B}\text{ col }j \to \cP{j}\text{ 拍}</div></div>
+  </div>
+ </div>
+ <div class="pn">8</div>
+</section>
+
+<!-- ===== 複習頁 2/2 ===== -->
+<section class="page">
+ <div class="rh"><span>3　2×2 Systolic Array</span><span>自我檢查／術語對照</span></div>
+ <div class="body">
+  <h3 style="margin-top:0">自我檢查</h3>
+  <ul class="check">
+   <li>我能解釋為什麼「不報錯」比「報錯」更危險——這是驗證方法論的核心提醒</li>
+   <li>我能不看公式，自己推出任意 i、j 的 skew 延遲拍數</li>
+   <li>我能說出為什麼區域連線能讓陣列做大時脈不下降</li>
+  </ul>
+
+  <h3>術語對照</h3>
+  <table style="margin-top:10pt">
+   <tr><th style="width:26%">中文</th><th style="width:34%">English</th><th>一句話</th></tr>
+   <tr><td><b>斜向餵料</b></td><td>skew</td><td>按列/欄號錯開出發時間，讓資料同步抵達</td></tr>
+   <tr><td><b>輸出駐留</b></td><td>output-stationary</td><td>psum 留在原地不搬移</td></tr>
+   <tr><td><b>區域連線</b></td><td>local interconnect</td><td>只接鄰居，不做全連接</td></tr>
+   <tr><td><b>全連接</b></td><td>crossbar</td><td>任兩點都直接相連的接線方式，陣列變大就爆線</td></tr>
+  </table>
+
+  <aside class="note next">
+   <p class="label">下一章　4×4 Systolic Array</p>
+   <p>2×2 的 skew 規則能不能直接套用到任意大小的陣列？要怎麼用程式自動產生這些重複的接線，而不是一條一條手接？</p>
+  </aside>
+ </div>
+ <div class="pn">9</div>
+</section>
+
+</body>
+</html>

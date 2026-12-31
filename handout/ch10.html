@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>Tiny Int8 AI Accelerator 第 10 章 全系列回顧</title>
+<link rel="stylesheet" href="handout.css">
+</head>
+<body>
+
+<!-- ===== 封面頁 ===== -->
+<section class="page opener">
+ <div class="body">
+  <svg class="glyph" viewBox="0 0 220 220" aria-hidden="true">
+    <circle cx="110" cy="110" r="85" fill="none" stroke="var(--blue)" stroke-width="7"/>
+    <circle cx="110" cy="110" r="55" fill="none" stroke="var(--green)" stroke-width="7"/>
+    <circle cx="110" cy="110" r="25" fill="var(--orange)"/>
+  </svg>
+  <p class="course">Tiny Int8 AI Accelerator<br>第 10 章　收尾</p>
+  <p class="secno">10.1</p>
+  <h1>全系列回顧：<br>一顆加速器，十個台階</h1>
+  <p class="lead">從一顆乘加單元，到能被 Linux 控制、算出真正分類結果的邊緣 AI 加速器——這一章把九章的積木重新擺回同一張架構圖，確認每個元件存在的理由，以及資料怎麼從頭流到尾。</p>
+  <div class="goals">
+   <h3>讀完這一節，你能夠</h3>
+   <ol>
+    <li>看著完整架構圖，說出每個方塊對應第幾章、負責什麼</li>
+    <li>一句話描述這整個專案做了什麼，以及為什麼值得放進作品集</li>
+    <li>完成一份涵蓋全系列的自我檢查，找出還需要回頭補強的章節</li>
+   </ol>
+  </div>
+  <div class="meta">
+   <div><span>對應內容</span>Final Project Architecture / Portfolio Goal</div>
+   <div><span>閱讀時間</span>約 20 分鐘</div>
+   <div><span>先備知識</span>第 1–9 章</div>
+  </div>
+ </div>
+</section>
+
+<!-- ===== 段落1：完整架構圖 ===== -->
+<section class="page">
+ <div class="rh"><span>10.1　完整架構</span><span>段落 1 ／ 2</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 1</p>
+  <h2>把所有章節疊回同一張圖</h2>
+
+  <figure>
+   <div class="panel">
+    <svg viewBox="0 0 626 400" role="img" aria-label="完整架構：ARM經HPS-FPGA橋接到控制暫存器到GEMM控制器，分出活化緩衝和權重緩衝進4x4陣列，經累加器、Bias/ReLU、輸出緩衝回ARM">
+      <rect x="213" y="10" width="200" height="40" rx="10" fill="var(--blue-tint)" stroke="var(--blue)" stroke-width="1.5"/>
+      <text x="313" y="35" text-anchor="middle" font-size="13" fill="var(--blue-ink)">ARM Cortex-A9／Linux（第7章）</text>
+      <path d="M313,50 V80" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a12)"/>
+      <rect x="213" y="80" width="200" height="34" rx="8" fill="var(--purple-tint)" stroke="var(--purple)" stroke-width="1.5"/>
+      <text x="313" y="101" text-anchor="middle" font-size="12.5" fill="var(--purple-ink)">HPS-FPGA Bridge／Avalon-MM</text>
+      <path d="M313,114 V140" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a12)"/>
+      <rect x="213" y="140" width="200" height="34" rx="8" fill="var(--purple-tint)" stroke="var(--purple)" stroke-width="1.5"/>
+      <text x="313" y="161" text-anchor="middle" font-size="12.5" fill="var(--purple-ink)">控制／狀態暫存器（第7章）</text>
+      <path d="M313,174 V200" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a12)"/>
+      <rect x="213" y="200" width="200" height="34" rx="8" fill="var(--purple-tint)" stroke="var(--purple)" stroke-width="1.5"/>
+      <text x="313" y="221" text-anchor="middle" font-size="12.5" fill="var(--purple-ink)">GEMM Controller（第6章）</text>
+      <path d="M260,234 V255 M366,234 V255" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a12)"/>
+      <rect x="150" y="255" width="150" height="34" rx="8" fill="var(--teal-tint)" stroke="var(--teal)" stroke-width="1.5"/>
+      <text x="225" y="276" text-anchor="middle" font-size="12" fill="var(--teal-ink)">活化緩衝（第5章）</text>
+      <rect x="326" y="255" width="150" height="34" rx="8" fill="var(--teal-tint)" stroke="var(--teal)" stroke-width="1.5"/>
+      <text x="401" y="276" text-anchor="middle" font-size="12" fill="var(--teal-ink)">權重緩衝（第5章）</text>
+      <path d="M225,289 V305 L313,305 M401,289 V305" stroke="var(--axis)" stroke-width="1.8" fill="none"/>
+      <path d="M313,305 V320" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a12)"/>
+      <rect x="203" y="320" width="220" height="40" rx="10" fill="var(--green-tint)" stroke="var(--green)" stroke-width="1.5"/>
+      <text x="313" y="336" text-anchor="middle" font-size="12.5" fill="var(--green-ink)">4×4 Systolic Array</text>
+      <text x="313" y="352" text-anchor="middle" font-size="11" fill="var(--text-2)">PE＝MAC＋轉手（第1–4章）</text>
+      <text x="470" y="340" font-size="11.5" fill="var(--text-2)">skew 餵料（第3章）</text>
+      <path d="M313,360 V380" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a12)"/>
+      <rect x="213" y="380" width="200" height="16" rx="6" fill="var(--orange-tint)" stroke="var(--orange)" stroke-width="1.2" opacity="0"/>
+    </svg>
+   </div>
+   <figcaption><b>圖 1</b>由上往下：ARM 下指令經橋接與暫存器進入 GEMM 控制器；控制器排程活化／權重緩衝送資料進陣列；陣列算出的結果最終送回 ARM。</figcaption>
+  </figure>
+
+  <p>（接續下一頁：累加器→Bias/ReLU→輸出緩衝→回到 ARM，對應第 1、8、5、7 章。）</p>
+ </div>
+ <div class="pn">2</div>
+</section>
+
+<!-- ===== 段落1續：後半段 + 表格 ===== -->
+<section class="page">
+ <div class="rh"><span>10.1　完整架構</span><span>段落 1 ／ 2（續）</span></div>
+ <div class="body">
+  <figure>
+   <div class="panel">
+    <svg viewBox="0 0 626 170" role="img" aria-label="陣列輸出經累加器、Bias/ReLU、輸出緩衝回到ARM">
+      <rect x="20" y="20" width="130" height="46" rx="10" fill="var(--green-tint)" stroke="var(--green)" stroke-width="1.5"/>
+      <text x="85" y="48" text-anchor="middle" font-size="12.5" fill="var(--green-ink)">累加器 psum</text>
+      <path d="M150,43 H190" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a13)"/>
+      <rect x="190" y="20" width="130" height="46" rx="10" fill="var(--orange-tint)" stroke="var(--orange)" stroke-width="1.5"/>
+      <text x="255" y="40" text-anchor="middle" font-size="12.5" fill="var(--orange-ink)">Bias／ReLU</text>
+      <text x="255" y="56" text-anchor="middle" font-size="11" fill="var(--text-2)">（第8章）</text>
+      <path d="M320,43 H360" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a13)"/>
+      <rect x="360" y="20" width="130" height="46" rx="10" fill="var(--teal-tint)" stroke="var(--teal)" stroke-width="1.5"/>
+      <text x="425" y="48" text-anchor="middle" font-size="12.5" fill="var(--teal-ink)">輸出緩衝（第5章）</text>
+      <path d="M490,43 H540 V110" stroke="var(--axis)" stroke-width="1.8" fill="none" marker-end="url(#a13)"/>
+      <path d="M540,110 H85 V66" stroke="var(--axis)" stroke-width="1.8" stroke-dasharray="4 3" fill="none" marker-end="url(#a13)"/>
+      <text x="313" y="128" text-anchor="middle" font-size="12" fill="var(--text-2)">ARM 讀回結果，判讀分類（argmax）——回到第7章的暫存器讀取路徑</text>
+      <defs><marker id="a13" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--axis)"/></marker></defs>
+    </svg>
+   </div>
+   <figcaption><b>圖 2</b>psum 累加完成後加 Bias、過 ReLU，寫進輸出緩衝，最後由 ARM 透過同一條暫存器路徑讀回、判讀分類結果。</figcaption>
+  </figure>
+
+  <table style="margin-top:16pt">
+   <tr><th style="width:30%">元件</th><th>它存在的理由（一句話）</th></tr>
+   <tr><td>MAC（第1章）</td><td>所有矩陣運算的最小算術原子</td></tr>
+   <tr><td>PE 轉手（第2章）</td><td>讓運算元能流動，是陣列成立的前提</td></tr>
+   <tr><td>skew（第3章）</td><td>讓不同延遲的資料同拍抵達，陣列才算得對</td></tr>
+   <tr><td>參數化／generate（第4章）</td><td>一份程式碼支援任意陣列大小</td></tr>
+   <tr><td>BRAM 緩衝（第5章）</td><td>把重用資料留在陣列旁邊，不必每次查 DDR</td></tr>
+   <tr><td>Tiled GEMM（第6章）</td><td>用小陣列算遠大於它的矩陣</td></tr>
+   <tr><td>Avalon-MM 暫存器（第7章）</td><td>讓 Linux 能用普通記憶體指令操控硬體</td></tr>
+   <tr><td>Bias／ReLU（第8章）</td><td>把 GEMM 變成真正的神經網路層</td></tr>
+  </table>
+ </div>
+ <div class="pn">3</div>
+</section>
+
+<!-- ===== 段落2：作品集定位 + 全系列自我檢查 ===== -->
+<section class="page">
+ <div class="rh"><span>10.1　作品集定位</span><span>段落 2 ／ 2</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 2</p>
+  <h2>一句話，說完這個專案做了什麼</h2>
+
+  <div class="formula">
+   <div class="eq" style="font-size:16pt;line-height:1.7">在 Intel Cyclone V SoC FPGA 上設計並實作一顆 <span class="v blue">Int8 邊緣 AI 加速器</span>，具備<span class="v green">參數化 systolic PE 陣列</span>、<span class="v orange">tiled GEMM 引擎</span>、<span class="v teal">晶片上記憶體階層</span>，以及<span class="v purple">ARM／Linux 軟硬體介面</span>。</div>
+  </div>
+
+  <p>比起背熟這句話，roadmap 更強調的是：你要能說出<b>為什麼</b>每個架構元件存在、資料怎麼流動、效能瓶頸從哪裡來——這也是第 3、5、7 章反覆出現的「不報錯不代表沒有錯」這個核心教訓背後，真正值得記住的能力：能獨立推理一個系統，而不是背答案。</p>
+
+  <h3 style="margin-top:28pt">全系列自我檢查</h3>
+  <ul class="check">
+   <li>我能解釋為什麼累加器要比運算元寬（第1章）</li>
+   <li>我能說出轉手為什麼不能因為運算暫停就停下（第2章）</li>
+   <li>我能推導任意 i、j 的 skew 延遲拍數（第3章）</li>
+   <li>我能解釋 generate 迴圈和軟體迴圈的本質差異（第4章）</li>
+   <li>我能說出同邊競賽發生的條件與修法（第5章）</li>
+   <li>我能分辨 accumulate 和 last_k 各自防止什麼錯誤（第6章）</li>
+   <li>我能解釋 volatile 為什麼是硬體暫存器存取的必要關鍵字（第7章）</li>
+   <li>我能說出 ReLU 為什麼是 Int8 硬體的低成本選擇（第8章）</li>
+   <li>我能列出至少三種讓陣列變大卻沒等比例變快的瓶頸（第9章）</li>
+  </ul>
+
+  <aside class="note next">
+   <p class="label">還沒做完的部分</p>
+   <p>Phase 8（MNIST 分類器的完整硬體映射）和 Phase 9（真正跑出來的跑分數字）在 roadmap 裡仍標記「未開始」——這份講義教的是設計原理，真正把 784→128→10 編譯進硬體、量出實際 GOPS，是下一步要動手做的事。</p>
+  </aside>
+ </div>
+ <div class="pn">4</div>
+</section>
+
+</body>
+</html>

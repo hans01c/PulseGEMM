@@ -1,0 +1,100 @@
+Reading pref.tcl
+
+# 2025.2
+
+# ** Note: (vsim-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# vsim -c -do "run -all; quit" work.systolic_array_tb 
+# Start time: 17:44:55 on Sep 06,2026
+# ** Note: (vsim-3812) Design is being optimized...
+# ** Note: (vopt-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# ** Warning: phase4/rtl/systolic_array.sv(24): (vopt-13314) Defaulting port 'a_in' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+# ** Warning: phase4/rtl/systolic_array.sv(27): (vopt-13314) Defaulting port 'b_in' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+# ** Note: (vsim-12126) Error and warning message counts have been restored: Errors=0, Warnings=2.
+# //  Questa Altera Starter FPGA Edition-64
+# //  Version 2025.2 win64 May 31 2025
+# //
+# // Unpublished work. Copyright 2025 Siemens
+# //
+# // This material contains trade secrets or otherwise confidential information
+# // owned by Siemens Industry Software Inc. or its affiliates (collectively,
+# // "SISW"), or its licensors. Access to and use of this information is strictly
+# // limited as set forth in the Customer's applicable agreements with SISW.
+# //
+# // This material may not be copied, distributed, or otherwise disclosed outside
+# // of the Customer's facilities without the express written permission of SISW,
+# // and may not be used in any way not expressly authorized by SISW.
+# //
+# Loading sv_std.std
+# Loading work.systolic_array_tb(fast)
+# run -all
+# [PASS] reset clears psum[0][0]: got 0
+# [PASS] reset clears psum[0][1]: got 0
+# [PASS] reset clears psum[0][2]: got 0
+# [PASS] reset clears psum[0][3]: got 0
+# [PASS] reset clears psum[1][0]: got 0
+# [PASS] reset clears psum[1][1]: got 0
+# [PASS] reset clears psum[1][2]: got 0
+# [PASS] reset clears psum[1][3]: got 0
+# [PASS] reset clears psum[2][0]: got 0
+# [PASS] reset clears psum[2][1]: got 0
+# [PASS] reset clears psum[2][2]: got 0
+# [PASS] reset clears psum[2][3]: got 0
+# [PASS] reset clears psum[3][0]: got 0
+# [PASS] reset clears psum[3][1]: got 0
+# [PASS] reset clears psum[3][2]: got 0
+# [PASS] reset clears psum[3][3]: got 0
+# [PASS] A x I = A: C[0][0]: got 1
+# [PASS] A x I = A: C[0][1]: got 2
+# [PASS] A x I = A: C[0][2]: got 3
+# [PASS] A x I = A: C[0][3]: got 4
+# [PASS] A x I = A: C[1][0]: got 5
+# [PASS] A x I = A: C[1][1]: got 6
+# [PASS] A x I = A: C[1][2]: got 7
+# [PASS] A x I = A: C[1][3]: got 8
+# [PASS] A x I = A: C[2][0]: got 9
+# [PASS] A x I = A: C[2][1]: got 10
+# [PASS] A x I = A: C[2][2]: got 11
+# [PASS] A x I = A: C[2][3]: got 12
+# [PASS] A x I = A: C[3][0]: got 13
+# [PASS] A x I = A: C[3][1]: got 14
+# [PASS] A x I = A: C[3][2]: got 15
+# [PASS] A x I = A: C[3][3]: got 16
+# [PASS] random matrices (seed 1): C[0][0]: got -2984
+# [PASS] random matrices (seed 1): C[0][1]: got -15259
+# [PASS] random matrices (seed 1): C[0][2]: got -14493
+# [PASS] random matrices (seed 1): C[0][3]: got -3674
+# [PASS] random matrices (seed 1): C[1][0]: got -12370
+# [PASS] random matrices (seed 1): C[1][1]: got 13918
+# [PASS] random matrices (seed 1): C[1][2]: got 1340
+# [PASS] random matrices (seed 1): C[1][3]: got 8014
+# [PASS] random matrices (seed 1): C[2][0]: got -347
+# [PASS] random matrices (seed 1): C[2][1]: got 7520
+# [PASS] random matrices (seed 1): C[2][2]: got 4439
+# [PASS] random matrices (seed 1): C[2][3]: got 14538
+# [PASS] random matrices (seed 1): C[3][0]: got 2264
+# [PASS] random matrices (seed 1): C[3][1]: got 18931
+# [PASS] random matrices (seed 1): C[3][2]: got 14095
+# [PASS] random matrices (seed 1): C[3][3]: got 10144
+# [PASS] random matrices (seed 2): C[0][0]: got -11709
+# [PASS] random matrices (seed 2): C[0][1]: got 2101
+# [PASS] random matrices (seed 2): C[0][2]: got -11185
+# [PASS] random matrices (seed 2): C[0][3]: got -9776
+# [PASS] random matrices (seed 2): C[1][0]: got 372
+# [PASS] random matrices (seed 2): C[1][1]: got 3400
+# [PASS] random matrices (seed 2): C[1][2]: got -12422
+# [PASS] random matrices (seed 2): C[1][3]: got 45
+# [PASS] random matrices (seed 2): C[2][0]: got 6573
+# [PASS] random matrices (seed 2): C[2][1]: got 6708
+# [PASS] random matrices (seed 2): C[2][2]: got -25331
+# [PASS] random matrices (seed 2): C[2][3]: got -10905
+# [PASS] random matrices (seed 2): C[3][0]: got 31288
+# [PASS] random matrices (seed 2): C[3][1]: got 3532
+# [PASS] random matrices (seed 2): C[3][2]: got -8068
+# [PASS] random matrices (seed 2): C[3][3]: got -656
+# 
+# === ALL 64 CHECKS PASSED ===
+# 
+# ** Note: $finish    : phase4/tb/systolic_array_tb.sv(178)
+#    Time: 386 ns  Iteration: 0  Instance: /systolic_array_tb
+# End time: 17:44:56 on Sep 06,2026, Elapsed time: 0:00:01
+# Errors: 0, Warnings: 2

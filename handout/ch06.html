@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>Tiny Int8 AI Accelerator 第 6 章 Tiled GEMM</title>
+<link rel="stylesheet" href="handout.css">
+</head>
+<body>
+
+<!-- ===== 封面頁 ===== -->
+<section class="page opener">
+ <div class="body">
+  <svg class="glyph" viewBox="0 0 220 220" aria-hidden="true">
+    <g fill="none" stroke="var(--blue)" stroke-width="3">
+      <rect x="30" y="30" width="160" height="160" rx="4"/>
+      <path d="M30,70 H190 M30,110 H190 M30,150 H190 M70,30 V190 M110,30 V190 M150,30 V190"/>
+    </g>
+    <rect x="70" y="70" width="40" height="40" fill="var(--green)" opacity="0.85"/>
+  </svg>
+  <p class="course">Tiny Int8 AI Accelerator<br>第 6 章　用小陣列算大矩陣</p>
+  <p class="secno">6.1</p>
+  <h1>Tiled GEMM：<br>把大矩陣切成陣列啃得動的小塊</h1>
+  <p class="lead">4×4 陣列一次只能處理 4×4 的矩陣，但真實的神經網路動輒是幾百、幾千維的矩陣乘法。這一章學怎麼把大矩陣切成一塊一塊（tile），讓小陣列重複使用、分批累加，最後拼出跟一次算完完全相同的答案。</p>
+  <div class="goals">
+   <h3>讀完這一節，你能夠</h3>
+   <ol>
+    <li>用三層迴圈的心智模型，描述任意大小矩陣乘法怎麼拆成 tile-pass</li>
+    <li>分辨 accumulate、last_k 這兩個控制訊號各自在解決什麼問題</li>
+    <li>說出「排程模組」和「搬資料模組」為什麼要分開設計</li>
+   </ol>
+  </div>
+  <div class="meta">
+   <div><span>對應內容</span>Phase 6</div>
+   <div><span>閱讀時間</span>約 30 分鐘</div>
+   <div><span>練習</span>3 題，附詳解</div>
+   <div><span>先備知識</span>第 1–5 章</div>
+  </div>
+ </div>
+</section>
+
+<!-- ===== 段落1：三層迴圈模型 ===== -->
+<section class="page">
+ <div class="rh"><span>6.1　Tiled GEMM</span><span>段落 1 ／ 4</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 1</p>
+  <h2>把一個大矩陣乘法拆成很多次小矩陣乘法</h2>
+
+  <p>一個 <code>M×N×K</code> 的 GEMM（<b>GEMM</b> <span class="en">General Matrix Multiply</span>，泛指 <span class="en">C = A×B</span> 這種矩陣乘法運算），如果陣列一次只能處理邊長 <code>N_tile</code> 的小塊，就要拆成：</p>
+
+  <div class="formula">
+   <div class="eq"><span class="v blue">M／N_tile</span><span class="op">×</span><span class="v orange">N／N_tile</span><span class="op">×</span><span class="v green">K／N_tile</span><span class="op">次 tile-pass</span></div>
+  </div>
+
+  <figure>
+   <div class="panel">
+    <svg viewBox="0 0 626 170" role="img" aria-label="大矩陣切成小塊，外兩層決定輸出位置，內層決定累加哪個K切片">
+      <g font-size="13" fill="var(--text)">
+        <text x="40" y="18">外兩層：m_tile, n_tile → 決定輸出結果要放哪一塊</text>
+        <text x="40" y="150">內層：k_tile → 決定這一塊要累加哪個 K 切片</text>
+      </g>
+      <g stroke="var(--line-strong)" stroke-width="1">
+        <path d="M60,30 H460 M60,70 H460 M60,110 H460 M160,30 V110 M260,30 V110 M360,30 V110"/>
+      </g>
+      <rect x="160" y="30" width="100" height="40" fill="var(--green-tint)" stroke="var(--green)" stroke-width="2"/>
+      <text x="210" y="55" text-anchor="middle" font-size="12.5" fill="var(--green-ink)">輸出 tile(m,n)</text>
+      <g font-size="22" fill="var(--purple-ink)" text-anchor="middle">
+        <text x="520" y="55">+=</text>
+      </g>
+      <rect x="470" y="30" width="80" height="40" fill="var(--blue-tint)" stroke="var(--blue)" stroke-width="2" opacity="0"/>
+      <text x="560" y="55" font-size="12.5" fill="var(--text-2)">k=0</text>
+      <text x="560" y="75" font-size="12.5" fill="var(--text-2)">k=1</text>
+      <text x="560" y="95" font-size="12.5" fill="var(--text-2)">k=2...</text>
+    </svg>
+   </div>
+   <figcaption><b>圖 1</b>外兩層迴圈（m_tile、n_tile）決定結果要寫到輸出矩陣的哪一塊；內層迴圈（k_tile）決定「這一塊」要陸續累加哪些 K 切片，累加完才算這塊結果完成。</figcaption>
+  </figure>
+
+  <p>這跟第 4 章的參考模型是<b>同一組三層迴圈</b>，只是現在每一層迴圈的一次疊代，對應到硬體上真正執行一次陣列運算（一次 tile-pass），而不是軟體裡瞬間算完的一行。<code>gemm_controller.sv</code> 的 <code>m_tile</code>／<code>n_tile</code>／<code>k_tile</code> 計數器，就是這三層迴圈在硬體上的化身，只是用 FSM 取代軟體迴圈。</p>
+ </div>
+ <div class="pn">2</div>
+</section>
+
+<!-- ===== 段落2：accumulate / last_k ===== -->
+<section class="page">
+ <div class="rh"><span>6.1　Tiled GEMM</span><span>段落 2 ／ 4</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 2　這一章的核心</p>
+  <h2>部分和的累加，是硬體要刻意設計出來的，不是自動發生的</h2>
+
+  <p>第 5 章的 <code>feed_controller</code> 原本的行為是：每次運算前一定先 <code>CLR</code> 清零，算完一定 <code>DRAIN</code> 寫出。但 tiling 需要的是：同一塊輸出 <code>(m,n)</code> 的第 1 個 k_tile 算完後，<b>不能清零、不能寫出</b>——要等到同一塊的<b>所有</b> k_tile 都累加完，才清一次、寫一次。</p>
+
+  <dl class="terms">
+   <div>
+    <dt>accumulate</dt>
+    <dd>新增的控制訊號：為真時跳過 CLR，保留 psum 繼續累加上一個 k_tile 的結果。</dd>
+   </div>
+   <div>
+    <dt>last_k</dt>
+    <dd>新增的控制訊號：只有在「這是這塊輸出的最後一個 k_tile」時才為真，為真才觸發 DRAIN。</dd>
+   </div>
+  </dl>
+
+  <div class="formula">
+   <div class="eq"><span class="v purple">第一個 k_tile</span><span class="op">：清零開始累加　　</span><span class="v purple">中間的 k_tile</span><span class="op">：累加不清零　　</span><span class="v purple">最後一個 k_tile</span><span class="op">：累加後才寫出</span></div>
+  </div>
+
+  <p><mark>每一個 k_tile 的結果一定是「加上去」，絕對不能「蓋過去」；在最後一個 k_tile 落地之前，輸出緩衝不該被碰到。</mark>這就是這一章真正要學會的設計重點——其餘部分（陣列本身、skew、BRAM 讀取）都沿用前幾章的機制，完全沒變。</p>
+
+  <aside class="note warn">
+   <p class="label">留意</p>
+   <p>一個真實的 bug：原本的程式碼在跟 <code>feed_controller</code> 交握時，<code>gemm_controller</code> 在它自己剛拉起 <code>start</code> 的<b>同一拍</b>就去檢查 <code>feed_controller</code> 的 <code>done</code>，結果讀到的是「上一輪」還沒被清掉的 <code>done</code>——因為 <code>feed_controller</code> 收到 <code>start</code> 後需要一拍才會把自己的 <code>done</code> 清掉。這是一個真正的 RTL 設計錯誤，不是模擬時序的假象（跟第 5 章的同邊競賽不同類）。</p>
+  </aside>
+ </div>
+ <div class="pn">3</div>
+</section>
+
+<!-- ===== 段落3：修法 + 控制/資料平面分離 ===== -->
+<section class="page">
+ <div class="rh"><span>6.1　Tiled GEMM</span><span>段落 3 ／ 4</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 3</p>
+  <h2>一行修法，和一個通用的設計原則</h2>
+
+  <p>上一頁那個「start 和 done 握手」的 bug，修法只有一行：把 <code>done</code> 改成用組合邏輯跟 <code>!start</code> 做 AND，讓它在新的 <code>start</code> 一出現的瞬間就立刻變 0，不用等下一拍：</p>
+
+  <pre class="code"><span class="k">assign</span> done <span class="p">=</span> done_reg <span class="p">&amp;&amp;</span> <span class="p">!</span>start<span class="p">;</span></pre>
+
+  <p>這是一個<b>通用的模式</b>：任何兩個 FSM 之間用 start/done 握手，都可能踩到同一種 bug，不只是這裡。</p>
+
+  <p>這一章也第一次把加速器拆成清楚的兩層：<b>控制平面</b> <span class="en">control plane</span>（<code>gemm_controller</code>，只決定「接下來算哪一塊、要不要清零、要不要寫出」，從不碰實際數值）和<b>資料平面</b> <span class="en">data plane</span>（真正把子矩陣資料搬進列/欄緩衝的機制，現在是 testbench，Phase 7 之後會是 DMA）。</p>
+
+  <figure>
+   <div class="panel">
+    <svg viewBox="0 0 626 100" role="img" aria-label="控制平面只決定排程，資料平面負責真正搬運數值">
+      <rect x="40" y="20" width="230" height="60" rx="12" fill="var(--purple-tint)" stroke="var(--purple)" stroke-width="1.5"/>
+      <text x="155" y="45" text-anchor="middle" font-size="13" fill="var(--purple-ink)">控制平面</text>
+      <text x="155" y="64" text-anchor="middle" font-size="12" fill="var(--text-2)">決定「哪一塊、清不清零」</text>
+      <rect x="356" y="20" width="230" height="60" rx="12" fill="var(--teal-tint)" stroke="var(--teal)" stroke-width="1.5"/>
+      <text x="471" y="45" text-anchor="middle" font-size="13" fill="var(--teal-ink)">資料平面</text>
+      <text x="471" y="64" text-anchor="middle" font-size="12" fill="var(--text-2)">真正搬運子矩陣數值</text>
+      <path d="M270,50 H356" stroke="var(--axis)" stroke-width="2" marker-end="url(#a8)"/>
+      <text x="313" y="42" text-anchor="middle" font-size="11.5" fill="var(--text-3)">load_req</text>
+      <defs><marker id="a8" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--axis)"/></marker></defs>
+    </svg>
+   </div>
+   <figcaption><b>圖 2</b>控制平面只發號施令（哪一塊、要不要清零），實際的資料搬移是另一個模組的職責——這個切法會在 Phase 7 真正對上 HPS↔FPGA 介面時再次出現。</figcaption>
+  </figure>
+ </div>
+ <div class="pn">4</div>
+</section>
+
+<!-- ===== 段落4：例題 ===== -->
+<section class="page">
+ <div class="rh"><span>6.1　Tiled GEMM</span><span>段落 4 ／ 4</span></div>
+ <div class="body">
+  <section class="example">
+   <p class="tag">例題 1</p>
+   <p class="q">用 4×4 陣列計算一個 8×8×8 的 GEMM（M=N=K=8，N_tile=4）。總共要跑幾次 tile-pass？每個輸出 tile 要累加幾個 k_tile？</p>
+   <dl class="given">
+    <dt>已知</dt><dd>M=N=K=8，N_tile=4</dd>
+    <dt>要求</dt><dd>總 tile-pass 數；每個輸出 tile 的 k_tile 數</dd>
+    <dt>想法</dt><dd>套用 (M/N_tile)×(N/N_tile)×(K/N_tile) 三層迴圈。</dd>
+   </dl>
+   <ol class="steps">
+    <li><p class="st">算每一維切成幾塊</p><p class="work">8 ÷ 4 = 2　→　M、N、K 各切成 2 塊</p></li>
+    <li><p class="st">總 tile-pass 數</p><p class="work">2 × 2 × 2 = <span class="result">8 次</span></p></li>
+    <li><p class="st">每個輸出 tile 的 k_tile 數</p><p class="work">K 方向切成 2 塊，所以每個輸出 tile 要累加 <span class="result">2 個 k_tile</span>（第 1 個清零開始累加，第 2 個是 last_k，累加完立刻 DRAIN）</p></li>
+    <li><p class="st">檢查答案合不合理</p><p>輸出矩陣本身是 2×2＝4 塊，每塊要跑 2 次 tile-pass（對應 2 個 k_tile），4×2=8，和總數一致。</p></li>
+   </ol>
+  </section>
+
+  <p>這正是 roadmap 在 Phase 7 驗收時用的案例：一個 8×8×8 GEMM，在 4×4 實體陣列上透過 8 次 tile-pass 算出完整答案，逐元素比對參考模型全部相符。</p>
+ </div>
+ <div class="pn">5</div>
+</section>
+
+<!-- ===== 練習頁 ===== -->
+<section class="page">
+ <div class="rh"><span>6　Tiled GEMM</span><span>練習 1–3</span></div>
+ <div class="body">
+  <p class="eyebrow">練習</p>
+  <h2 class="tight">換你試試</h2>
+  <p class="dim">先自己算，算完再翻到下一頁對答案。</p>
+
+  <section class="practice">
+   <p class="tag">練習 1<span class="lv">基本</span></p>
+   <p class="q">用 4×4 陣列算一個 M=N=K=12 的 GEMM，總共要跑幾次 tile-pass？</p>
+   <div class="write s"><div class="ans">答<i></i></div></div>
+  </section>
+  <section class="practice">
+   <p class="tag">練習 2<span class="lv">觀念</span></p>
+   <p class="q">如果 <code>accumulate</code> 訊號寫錯，每個 k_tile 都被誤判成「要清零」，最終輸出結果會變成什麼（相對於正確答案）？</p>
+   <div class="write m"></div>
+  </section>
+  <section class="practice">
+   <p class="tag">練習 3<span class="lv">綜合</span></p>
+   <p class="q">如果 <code>last_k</code> 訊號永遠是 1（每個 k_tile 都觸發 DRAIN），輸出緩衝最終會存到什麼結果？</p>
+   <div class="write m"></div>
+  </section>
+ </div>
+ <div class="pn">6</div>
+</section>
+
+<!-- ===== 解答頁 ===== -->
+<section class="page">
+ <div class="rh"><span>6　Tiled GEMM</span><span>解答 1–3</span></div>
+ <div class="body">
+  <p class="eyebrow quiet">解答</p>
+  <h2>練習 1–3</h2>
+
+  <section class="answer">
+   <p class="tag">練習 1</p>
+   <p class="final">27 次</p>
+   <p class="work">12 ÷ 4 = 3，三個維度各切 3 塊：3×3×3 = 27</p>
+  </section>
+  <section class="answer">
+   <p class="tag">練習 2</p>
+   <p class="final">每個輸出 tile 只會留下「最後一個」k_tile 的結果，前面的都被蓋掉</p>
+   <p>accumulate 失效等於每個 k_tile 都先 CLR 再算，前面累加的部分和全部被清零重來，最終只剩最後一個 k_tile 自己的乘積和，不是完整的 reduction 總和。</p>
+  </section>
+  <section class="answer">
+   <p class="tag">練習 3</p>
+   <p class="final">輸出緩衝會被「部分和」多次覆寫，最終內容是最後一個 k_tile 算到那一刻的中間值，不是完整總和</p>
+   <p>DRAIN 把陣列目前的 psum（可能還只是部分累加）寫進輸出緩衝；如果每個 k_tile 都觸發 DRAIN，後面的 DRAIN 會覆蓋前面的，而每次寫出的都是「當下尚未累加完」的部分和，最終結果是錯的。</p>
+  </section>
+
+  <div class="back">
+   <h3>寫錯了？回頭看這裡</h3>
+   <table>
+    <tr><td style="width:9em">練習 1</td><td>重看第 5 頁例題 1 的三層迴圈算法。</td></tr>
+    <tr><td>練習 2、3</td><td>重看第 3 頁 accumulate／last_k 的定義與公式卡。</td></tr>
+   </table>
+  </div>
+ </div>
+ <div class="pn">7</div>
+</section>
+
+<!-- ===== 複習頁 1/2 ===== -->
+<section class="page">
+ <div class="rh"><span>6　Tiled GEMM</span><span>本章重點</span></div>
+ <div class="body">
+  <p class="eyebrow">複習</p>
+  <h2>本章重點</h2>
+  <ol class="keypoints">
+   <li>大矩陣乘法拆成 <b>(M/N_tile)×(N/N_tile)×(K/N_tile)</b> 次 tile-pass，跟第 4 章的三層迴圈參考模型是同一套邏輯。</li>
+   <li><b>accumulate</b> 讓中間的 k_tile 跳過清零、繼續累加；<b>last_k</b> 只在最後一個 k_tile 才觸發寫出。</li>
+   <li>部分和的正確累加是刻意設計出來的控制邏輯，不是陣列自動具備的能力。</li>
+   <li><b>控制平面</b>（決定排程）和<b>資料平面</b>（搬運數值）分開設計，是為了 Phase 7 真正對接 HPS 做準備。</li>
+   <li>FSM 間的 start/done 握手，檢查時機錯了會讀到上一輪殘留的 done——這是真正的 RTL 設計錯誤，不是模擬假象。</li>
+  </ol>
+ </div>
+ <div class="pn">8</div>
+</section>
+
+<!-- ===== 複習頁 2/2 ===== -->
+<section class="page">
+ <div class="rh"><span>6　Tiled GEMM</span><span>自我檢查／術語對照</span></div>
+ <div class="body">
+  <h3 style="margin-top:0">自我檢查</h3>
+  <ul class="check">
+   <li>我能算出任意 M、N、K、N_tile 組合的總 tile-pass 數</li>
+   <li>我能解釋 accumulate 和 last_k 分別防止了什麼錯誤</li>
+   <li>我能說出為什麼控制平面和資料平面要分開設計</li>
+  </ul>
+
+  <h3>術語對照</h3>
+  <table style="margin-top:10pt">
+   <tr><th style="width:26%">中文</th><th style="width:34%">English</th><th>一句話</th></tr>
+   <tr><td><b>分塊</b></td><td>tiling</td><td>把大矩陣切成陣列啃得動的小塊</td></tr>
+   <tr><td><b>部分和累加</b></td><td>partial-sum accumulation</td><td>多個 k_tile 的結果要相加而非覆蓋</td></tr>
+   <tr><td><b>控制平面</b></td><td>control plane</td><td>只決定排程，不碰實際數值</td></tr>
+   <tr><td><b>資料平面</b></td><td>data plane</td><td>真正搬運數值的機制</td></tr>
+  </table>
+
+  <aside class="note next">
+   <p class="label">下一章　ARM 接管控制權</p>
+   <p>目前控制器都是 testbench 在驅動。真正讓一顆跑 Linux 的 ARM 處理器透過記憶體位址控制這顆加速器，要怎麼接線？</p>
+  </aside>
+ </div>
+ <div class="pn">9</div>
+</section>
+
+</body>
+</html>

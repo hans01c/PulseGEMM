@@ -1,0 +1,40 @@
+Questa Altera Starter FPGA Edition-64 vlog 2025.2 Compiler 2025.05 May 31 2025
+Start time: 17:20:56 on Sep 06,2026
+vlog -sv phase1/rtl/mac.sv phase1/tb/mac_tb.sv phase2/rtl/pe.sv phase2/tb/pe_tb.sv phase3/rtl/systolic_array_2x2.sv phase3/tb/systolic_array_2x2_tb.sv phase4/rtl/systolic_array.sv phase4/tb/systolic_array_tb.sv phase5/rtl/activation_buffer.sv phase5/tb/activation_buffer_tb.sv phase5/rtl/weight_buffer.sv phase5/tb/weight_buffer_tb.sv phase5/rtl/output_buffer.sv phase5/tb/output_buffer_tb.sv phase5/rtl/feed_controller.sv phase5/tb/feed_controller_tb.sv 
+** Note: (vlog-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+-- Compiling module mac
+-- Compiling module mac_tb
+-- Compiling module pe
+-- Compiling module pe_tb
+-- Compiling module systolic_array_2x2
+-- Compiling module systolic_array_2x2_tb
+-- Compiling module systolic_array
+** Warning: phase4/rtl/systolic_array.sv(24): (vlog-13314) Defaulting port 'a_in' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+** Warning: phase4/rtl/systolic_array.sv(27): (vlog-13314) Defaulting port 'b_in' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+-- Compiling module systolic_array_tb
+-- Compiling module activation_buffer
+-- Compiling module activation_buffer_tb
+-- Compiling module weight_buffer
+-- Compiling module weight_buffer_tb
+-- Compiling module output_buffer
+-- Compiling module output_buffer_tb
+-- Compiling module feed_controller
+** Warning: phase5/rtl/feed_controller.sv(45): (vlog-13314) Defaulting port 'a_we' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+** Warning: phase5/rtl/feed_controller.sv(46): (vlog-13314) Defaulting port 'a_waddr' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+** Warning: phase5/rtl/feed_controller.sv(47): (vlog-13314) Defaulting port 'a_wdata' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+** Warning: phase5/rtl/feed_controller.sv(50): (vlog-13314) Defaulting port 'b_we' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+** Warning: phase5/rtl/feed_controller.sv(51): (vlog-13314) Defaulting port 'b_waddr' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+** Warning: phase5/rtl/feed_controller.sv(52): (vlog-13314) Defaulting port 'b_wdata' kind to 'var' rather than 'wire' due to default compile option setting of -svinputport=relaxed.
+-- Compiling module feed_controller_tb
+
+Top level modules:
+	mac_tb
+	pe_tb
+	systolic_array_2x2_tb
+	systolic_array_tb
+	activation_buffer_tb
+	weight_buffer_tb
+	output_buffer_tb
+	feed_controller_tb
+End time: 17:20:56 on Sep 06,2026, Elapsed time: 0:00:00
+Errors: 0, Warnings: 8

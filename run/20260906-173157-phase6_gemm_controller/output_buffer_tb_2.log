@@ -1,0 +1,68 @@
+Reading pref.tcl
+
+# 2025.2
+
+# ** Note: (vsim-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# vsim -c -do "run -all; quit" work.output_buffer_tb 
+# Start time: 17:37:25 on Sep 06,2026
+# ** Note: (vsim-3812) Design is being optimized...
+# ** Note: (vopt-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# //  Questa Altera Starter FPGA Edition-64
+# //  Version 2025.2 win64 May 31 2025
+# //
+# // Unpublished work. Copyright 2025 Siemens
+# //
+# // This material contains trade secrets or otherwise confidential information
+# // owned by Siemens Industry Software Inc. or its affiliates (collectively,
+# // "SISW"), or its licensors. Access to and use of this information is strictly
+# // limited as set forth in the Customer's applicable agreements with SISW.
+# //
+# // This material may not be copied, distributed, or otherwise disclosed outside
+# // of the Customer's facilities without the express written permission of SISW,
+# // and may not be used in any way not expressly authorized by SISW.
+# //
+# Loading sv_std.std
+# Loading work.output_buffer_tb(fast)
+# run -all
+# [PASS] read back mem[0]: got -500000
+# [PASS] read back mem[1]: got -400000
+# [PASS] read back mem[2]: got -300000
+# [PASS] read back mem[3]: got -200000
+# [PASS] read back mem[4]: got -100000
+# [PASS] read back mem[5]: got 0
+# [PASS] read back mem[6]: got 100000
+# [PASS] read back mem[7]: got 200000
+# [PASS] read back mem[8]: got 300000
+# [PASS] read back mem[9]: got 400000
+# [PASS] read back mem[10]: got 500000
+# [PASS] read back mem[11]: got 600000
+# [PASS] read back mem[12]: got 700000
+# [PASS] read back mem[13]: got 800000
+# [PASS] read back mem[14]: got 900000
+# [PASS] read back mem[15]: got 1000000
+# [PASS] rdata == mem[5] before holding: got 0
+# [PASS] rdata holds steady while re == 0: got 0
+# [PASS] read reflects overwrite, not stale value: got -999999
+# [PASS] pipelined read: rdata == mem[0] while raddr now == 1: got -500000
+# [PASS] pipelined read: rdata == mem[1] while raddr now == 2: got -400000
+# [PASS] pipelined read: rdata == mem[2] while raddr now == 3: got -300000
+# [PASS] pipelined read: rdata == mem[3] while raddr now == 4: got -200000
+# [PASS] pipelined read: rdata == mem[4] while raddr now == 5: got -100000
+# [PASS] pipelined read: rdata == mem[5] while raddr now == 6: got -999999
+# [PASS] pipelined read: rdata == mem[6] while raddr now == 7: got 100000
+# [PASS] pipelined read: rdata == mem[7] while raddr now == 8: got 200000
+# [PASS] pipelined read: rdata == mem[8] while raddr now == 9: got 300000
+# [PASS] pipelined read: rdata == mem[9] while raddr now == 10: got 400000
+# [PASS] pipelined read: rdata == mem[10] while raddr now == 11: got 500000
+# [PASS] pipelined read: rdata == mem[11] while raddr now == 12: got 600000
+# [PASS] pipelined read: rdata == mem[12] while raddr now == 13: got 700000
+# [PASS] pipelined read: rdata == mem[13] while raddr now == 14: got 800000
+# [PASS] pipelined read: rdata == mem[14] while raddr now == 15: got 900000
+# [PASS] pipelined read: final rdata == mem[DEPTH-1]: got 1000000
+# 
+# === ALL 35 CHECKS PASSED ===
+# 
+# ** Note: $finish    : phase5/tb/output_buffer_tb.sv(149)
+#    Time: 536 ns  Iteration: 0  Instance: /output_buffer_tb
+# End time: 17:37:26 on Sep 06,2026, Elapsed time: 0:00:01
+# Errors: 0, Warnings: 0

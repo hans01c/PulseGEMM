@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>Tiny Int8 AI Accelerator 第 5 章 晶片上的記憶體與緩衝</title>
+<link rel="stylesheet" href="handout.css">
+</head>
+<body>
+
+<!-- ===== 封面頁 ===== -->
+<section class="page opener">
+ <div class="body">
+  <svg class="glyph" viewBox="0 0 220 220" aria-hidden="true">
+    <rect x="30" y="30" width="60" height="160" rx="10" fill="none" stroke="var(--teal)" stroke-width="7"/>
+    <rect x="130" y="60" width="60" height="100" rx="10" fill="var(--blue-tint)" stroke="var(--blue)" stroke-width="7"/>
+    <path d="M90,110 H130" stroke="var(--purple)" stroke-width="6" stroke-linecap="round"/>
+  </svg>
+  <p class="course">Tiny Int8 AI Accelerator<br>第 5 章　資料要從哪裡來</p>
+  <p class="secno">5.1 – 5.2</p>
+  <h1>晶片上的記憶體：<br>BRAM 緩衝與餵料時序</h1>
+  <p class="lead">前面四章，陣列的資料都是 testbench 直接「塞」進去的，現實中沒有這種魔法。這一章接上真正的晶片上記憶體 BRAM，並第一次用真正的模擬器驗證——也因此第一次踩到「時序競賽」這種只有模擬器才抓得到的 bug。</p>
+  <div class="goals">
+   <h3>讀完這一節，你能夠</h3>
+   <ol>
+    <li>說出 BRAM 的 1 拍讀取延遲，以及為什麼要用 N 個獨立緩衝而不是 1 個共用緩衝</li>
+    <li>解釋「同邊競賽」same-edge race 是什麼、為什麼要加 #1 settle delay</li>
+    <li>看懂 feed_controller 的 FSM 五個狀態分別在做什麼</li>
+   </ol>
+  </div>
+  <div class="meta">
+   <div><span>對應內容</span>Phase 5</div>
+   <div><span>閱讀時間</span>約 35 分鐘</div>
+   <div><span>練習</span>3 題，附詳解</div>
+   <div><span>先備知識</span>第 1–4 章</div>
+  </div>
+ </div>
+</section>
+
+<!-- ===== 段落1：記憶體階層 + BRAM ===== -->
+<section class="page">
+ <div class="rh"><span>5.1　記憶體階層</span><span>段落 1 ／ 4</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 1</p>
+  <h2>資料不是憑空出現的</h2>
+
+  <p>真正的加速器裡，資料原本放在晶片外的 <b>DDR</b> 記憶體（容量大，但每次存取要花很多拍、很耗電）。如果陣列每算一次都直接跑去 DDR 拿資料，速度會被嚴重拖慢。解法是在陣列旁邊放一塊小小的、離得很近的晶片上記憶體——<b>BRAM</b> <span class="en">Block RAM</span>，又稱 <b>M10K</b>（Cyclone V 這顆晶片上硬體記憶體區塊的名字）：容量遠小於 DDR，但只要 1 拍就能讀到資料，而且幾乎不耗費額外頻寬。</p>
+
+  <div class="formula">
+   <div class="eq"><span class="v purple">重點</span><span class="op">把常被重複用到的資料，放在離 PE 近的地方，不要每次都回頭查 DDR</span></div>
+  </div>
+
+  <figure>
+   <div class="panel">
+    <svg viewBox="0 0 626 150" role="img" aria-label="資料流：DDR 到輸入緩衝到陣列到輸出緩衝回 DDR">
+      <rect x="13" y="50" width="90" height="50" rx="10" fill="var(--gray-soft)" stroke="var(--text-2)" stroke-width="1.5"/>
+      <text x="58" y="80" text-anchor="middle" font-size="13" fill="var(--text)">DDR</text>
+      <path d="M103,75 H163" stroke="var(--axis)" stroke-width="2" marker-end="url(#a5)"/>
+      <rect x="163" y="50" width="120" height="50" rx="10" fill="var(--teal-tint)" stroke="var(--teal)" stroke-width="1.5"/>
+      <text x="223" y="80" text-anchor="middle" font-size="13" fill="var(--teal-ink)">輸入緩衝 BRAM</text>
+      <path d="M283,75 H343" stroke="var(--axis)" stroke-width="2" marker-end="url(#a5)"/>
+      <rect x="343" y="35" width="130" height="80" rx="10" fill="var(--green-tint)" stroke="var(--green)" stroke-width="1.5"/>
+      <text x="408" y="80" text-anchor="middle" font-size="13" fill="var(--green-ink)">Systolic Array</text>
+      <path d="M473,75 H533" stroke="var(--axis)" stroke-width="2" marker-end="url(#a5)"/>
+      <rect x="533" y="50" width="80" height="50" rx="10" fill="var(--teal-tint)" stroke="var(--teal)" stroke-width="1.5"/>
+      <text x="573" y="80" text-anchor="middle" font-size="12.5" fill="var(--teal-ink)">輸出緩衝</text>
+      <defs><marker id="a5" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--axis)"/></marker></defs>
+    </svg>
+   </div>
+   <figcaption><b>圖 1</b>DDR 容量大但慢；BRAM 緩衝離陣列近、1 拍讀取；陣列的輸入、輸出都各自經過自己的緩衝。</figcaption>
+  </figure>
+ </div>
+ <div class="pn">2</div>
+</section>
+
+<!-- ===== 段落2：為什麼要 N 個獨立緩衝 + 讀取延遲補償 ===== -->
+<section class="page">
+ <div class="rh"><span>5.1　記憶體階層</span><span>段落 2 ／ 4</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 2</p>
+  <h2>為什麼不能只用一塊共用的 BRAM</h2>
+
+  <p>N×N 陣列每一拍需要同時讀到 N 筆 A（每列一筆）和 N 筆 B（每欄一筆）。但一般的單埠 BRAM<b>一拍只能回應一個位址</b>——這是硬體限制，不是設計偏好。如果所有列、欄共用一塊 BRAM，物理上就不可能在同一拍供應 N 個不同位址的資料。解法是每一列、每一欄各自配一塊獨立緩衝，N 列 A 用 N 塊緩衝、N 欄 B 用 N 塊緩衝，各自獨立平行讀取。</p>
+
+  <aside class="note warn">
+   <p class="label">留意</p>
+   <p>BRAM 讀取不是 0 拍：發出讀位址後，資料要再等 1 拍才出現在輸出埠（<code>rdata &lt;= mem[raddr]</code>，讀取路徑必須是「有暫存器的」，不能寫成組合邏輯 <code>assign rdata = mem[raddr]</code>，否則 Quartus 可能不會把它合成為真正的 M10K 硬體區塊，而是浪費一般邏輯去兜出同樣的行為）。</p>
+  </aside>
+
+  <p>前面幾章的 testbench 直接把 <code>a_in</code> 賦值進陣列，0 拍延遲。真實的緩衝多了 1 拍延遲，所以負責餵資料的控制器要<b>提前一拍</b>發出讀位址，讓資料剛好在陣列需要的那一拍出現。另外，當某一列／欄還沒輪到它的 skew 時間窗時，控制器必須明確把 <code>a_in</code>／<code>b_in</code> 強制設成 0——沒被讀取的 BRAM 輸出不會自動變成乾淨的 0，只會停留在上次讀到的舊值。</p>
+
+  <p><mark>讀取延遲不是模擬細節，是必須在排程裡算進去的真實硬體時間。</mark>這個「提前一拍」的概念，之後在 Phase 7 的 Avalon-MM 暫存器介面會再出現一次。</p>
+ </div>
+ <div class="pn">3</div>
+</section>
+
+<!-- ===== 段落3：同邊競賽 ===== -->
+<section class="page">
+ <div class="rh"><span>5.2　同邊競賽</span><span>段落 3 ／ 4</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 3　這一章最重要的概念</p>
+  <h2>模擬器才抓得到的 bug：同邊競賽</h2>
+
+  <p>第 1–4 章的 RTL 都靠「手動逐拍推演」確認過邏輯，這次是第一次真正拿去模擬器（Questa）跑。結果冒出一種全新的錯誤：<b>同邊競賽</b> <span class="en">same-edge NBA race</span>——在 <code>@(posedge clk)</code> 之後<b>立刻</b>讀取一個訊號，而這個訊號剛好也是被同一個時脈邊緣觸發、用非阻塞賦值（<code>&lt;=</code>）更新的，這時候「testbench 讀到的值」和「DUT 剛更新完的值」誰先誰後，SystemVerilog 語言標準<b>並不保證順序</b>。</p>
+
+  <figure>
+   <div class="panel">
+    <svg viewBox="0 0 626 110" role="img" aria-label="同邊競賽：兩個行程被同一個 posedge 喚醒，誰先執行不保證">
+      <circle cx="80" cy="55" r="34" fill="var(--purple-tint)" stroke="var(--purple)" stroke-width="1.5"/>
+      <text x="80" y="51" text-anchor="middle" font-size="12" fill="var(--purple-ink)">posedge</text>
+      <text x="80" y="66" text-anchor="middle" font-size="12" fill="var(--purple-ink)">clk</text>
+      <path d="M110,40 C180,10 220,20 260,45" stroke="var(--blue)" stroke-width="2" fill="none" marker-end="url(#a6)"/>
+      <path d="M110,70 C180,100 220,90 260,65" stroke="var(--orange)" stroke-width="2" fill="none" marker-end="url(#a6)"/>
+      <rect x="260" y="20" width="160" height="40" rx="8" fill="var(--blue-tint)" stroke="var(--blue)"/>
+      <text x="340" y="45" text-anchor="middle" font-size="12.5" fill="var(--blue-ink)">DUT 更新訊號（NBA）</text>
+      <rect x="260" y="70" width="160" height="40" rx="8" fill="var(--orange-tint)" stroke="var(--orange)"/>
+      <text x="340" y="95" text-anchor="middle" font-size="12.5" fill="var(--orange-ink)">testbench 讀取同一訊號</text>
+      <text x="440" y="55" font-size="13" fill="var(--pink-ink)">誰先？不保證！</text>
+      <defs><marker id="a6" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--text-2)"/></marker></defs>
+    </svg>
+   </div>
+   <figcaption><b>圖 2</b>DUT 的 always_ff 更新和 testbench 的讀取，是被同一個 posedge 喚醒的兩個獨立行程，語言標準不保證誰先完成。</figcaption>
+  </figure>
+
+  <p>修法很簡單：時脈邊緣後先等一個極短的 <b>#1 settle delay</b>，確定 DUT 的更新已經真正寫完，再讀。這個 bug 在這個專案裡一共踩中了<b>四個</b>不同的 testbench，而且每次都剛好出現在陣列最深、最後一顆才算完的 PE 上——因為那顆的結果剛好卡在模擬的最後一個時脈邊緣。</p>
+
+  <aside class="note warn">
+   <p class="label">留意</p>
+   <p>手動逐拍推演能抓到的是<b>概念錯誤</b>（公式錯、接線錯）；它完全抓不到這種<b>程序性的模擬時序</b>問題。「我手算過，邏輯是對的」不等於「模擬器驗證過，是對的」——這兩件事必須分開確認。</p>
+  </aside>
+ </div>
+ <div class="pn">4</div>
+</section>
+
+<!-- ===== 段落4：feed_controller FSM ===== -->
+<section class="page">
+ <div class="rh"><span>5.2　餵料控制器</span><span>段落 4 ／ 4</span></div>
+ <div class="body">
+  <p class="eyebrow">段落 4</p>
+  <h2>feed_controller：五個狀態的小小大腦</h2>
+
+  <p>負責把 BRAM 資料、依照 skew 時間表、準時送進陣列的，是一個有限狀態機 <b>FSM</b> <span class="en">Finite State Machine</span>，取名 <code>feed_controller</code>。</p>
+
+  <figure>
+   <div class="panel">
+    <svg viewBox="0 0 626 100" role="img" aria-label="feed_controller FSM 五個狀態：IDLE, CLR, COMPUTE, DRAIN, DONE">
+      <g font-size="12.5" fill="var(--purple-ink)" text-anchor="middle">
+        <text x="55" y="45">IDLE</text><text x="185" y="45">CLR</text><text x="325" y="45">COMPUTE</text><text x="470" y="45">DRAIN</text><text x="585" y="45">DONE</text>
+      </g>
+      <g fill="var(--purple-tint)" stroke="var(--purple)" stroke-width="1.5">
+        <rect x="18" y="26" width="74" height="38" rx="10"/><rect x="148" y="26" width="74" height="38" rx="10"/>
+        <rect x="265" y="26" width="120" height="38" rx="10"/><rect x="415" y="26" width="110" height="38" rx="10"/>
+        <rect x="548" y="26" width="70" height="38" rx="10"/>
+      </g>
+      <g stroke="var(--axis)" stroke-width="1.5" marker-end="url(#a7)" fill="none">
+        <path d="M92,45 H148"/><path d="M222,45 H265"/><path d="M385,45 H415"/><path d="M525,45 H548"/>
+      </g>
+      <path d="M585,64 C585,90 55,90 55,64" stroke="var(--axis)" stroke-width="1.5" fill="none" marker-end="url(#a7)"/>
+      <text x="320" y="88" font-size="11.5" fill="var(--text-2)" text-anchor="middle">下一個 start 脈衝，迴圈回到 CLR</text>
+      <defs><marker id="a7" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--axis)"/></marker></defs>
+    </svg>
+   </div>
+   <figcaption><b>圖 3</b>IDLE 等待啟動；CLR 把每顆 PE 的 psum 清零一拍；COMPUTE 跑補償過讀取延遲的 skew 餵料；DRAIN 把 N² 個結果逐一寫進輸出緩衝；DONE 保持到下一次 start。</figcaption>
+  </figure>
+
+  <p><b>DRAIN 為什麼需要一個獨立狀態：</b>陣列裡 N² 個 psum 是<b>同時</b>算完的，但輸出緩衝的寫入埠一拍只能收一筆——所以要用一個計數器依序走過所有 N² 個結果，一拍寫一筆。這跟「同一拍讀 N 筆要 N 塊獨立 BRAM」是同一個限制的另一面：寫入埠也是一次一筆。</p>
+ </div>
+ <div class="pn">5</div>
+</section>
+
+<!-- ===== 練習頁 ===== -->
+<section class="page">
+ <div class="rh"><span>5　晶片上的記憶體</span><span>練習 1–3</span></div>
+ <div class="body">
+  <p class="eyebrow">練習</p>
+  <h2 class="tight">換你試試</h2>
+  <p class="dim">先自己想，想完再翻到下一頁對答案。</p>
+
+  <section class="practice">
+   <p class="tag">練習 1<span class="lv">基本</span></p>
+   <p class="q">BRAM 的讀取路徑如果寫成 <code>assign rdata = mem[raddr]</code>（組合邏輯）而不是 <code>always_ff</code> 暫存器，會發生什麼問題？</p>
+   <div class="write m"></div>
+  </section>
+  <section class="practice">
+   <p class="tag">練習 2<span class="lv">觀念</span></p>
+   <p class="q">為什麼「手動逐拍推演正確」不能取代「模擬器驗證過」？舉出這一章的具體例子。</p>
+   <div class="write m"></div>
+  </section>
+  <section class="practice">
+   <p class="tag">練習 3<span class="lv">變化</span></p>
+   <p class="q">如果某一列的 A 在它的 skew 時間窗之外，BRAM 剛好還留著上一輪的舊資料，而且控制器忘了把 a_in 強制清零，會發生什麼後果？</p>
+   <div class="write m"></div>
+  </section>
+ </div>
+ <div class="pn">6</div>
+</section>
+
+<!-- ===== 解答頁 ===== -->
+<section class="page">
+ <div class="rh"><span>5　晶片上的記憶體</span><span>解答 1–3</span></div>
+ <div class="body">
+  <p class="eyebrow quiet">解答</p>
+  <h2>練習 1–3</h2>
+
+  <section class="answer">
+   <p class="tag">練習 1</p>
+   <p class="final">Quartus 可能不會把它合成成真正的 M10K 硬體區塊</p>
+   <p>M10K 的推論樣板要求讀取路徑是有暫存器的；組合邏輯讀取不符合樣板，工具可能改用一般邏輯/正反器去兜出同樣的行為，白白浪費資源且時序特性也不一樣。</p>
+  </section>
+  <section class="answer">
+   <p class="tag">練習 2</p>
+   <p class="final">手算抓不到「同邊競賽」這種程序性時序問題</p>
+   <p>這一章四個 testbench 的邏輯推演起初都「看起來」是對的，問題出在 testbench 讀取訊號的時間點跟 DUT 更新同一訊號的時間點搶在同一個 posedge，是模擬器的事件排程問題，不是公式或接線錯誤，手算無從察覺。</p>
+  </section>
+  <section class="answer">
+   <p class="tag">練習 3</p>
+   <p class="final">陣列會把舊資料當成這一拍的新資料，悄悄算出錯誤結果</p>
+   <p>這跟第 3 章「不報錯但答案錯」是同一類問題：BRAM 沒被讀取時輸出會停留在上次讀到的值（不是自動歸零），如果控制器沒明確清零，陣列會把一筆不該存在的舊資料拿去乘加。</p>
+  </section>
+
+  <div class="back">
+   <h3>寫錯了？回頭看這裡</h3>
+   <table>
+    <tr><td style="width:9em">練習 1</td><td>重看第 3 頁的 BRAM 讀取路徑留意框。</td></tr>
+    <tr><td>練習 2</td><td>重看第 4 頁「同邊競賽」整段。</td></tr>
+    <tr><td>練習 3</td><td>重看第 3 頁「提前一拍、強制清零」段落。</td></tr>
+   </table>
+  </div>
+ </div>
+ <div class="pn">7</div>
+</section>
+
+<!-- ===== 複習頁 1/2 ===== -->
+<section class="page">
+ <div class="rh"><span>5　晶片上的記憶體</span><span>本章重點</span></div>
+ <div class="body">
+  <p class="eyebrow">複習</p>
+  <h2>本章重點</h2>
+  <ol class="keypoints">
+   <li><b>BRAM／M10K</b> 是離 PE 近、1 拍讀取的晶片上記憶體，取代每次都查 DDR 的慢路徑。</li>
+   <li>單埠 BRAM 一拍只能回應一個位址，所以陣列的每列每欄都要各自獨立的緩衝，不能共用一塊。</li>
+   <li>BRAM 讀取有 1 拍延遲，控制器要<b>提前一拍</b>發出讀位址，並對非時間窗內的資料<b>明確清零</b>。</li>
+   <li><b>同邊競賽</b>：testbench 讀取訊號與 DUT 用 NBA 更新同一訊號若搶在同一個 posedge，順序不保證——修法是加 <code>#1</code> settle delay。</li>
+   <li>手動推演抓概念錯誤，模擬器抓程序性時序錯誤，兩者缺一不可。</li>
+  </ol>
+ </div>
+ <div class="pn">8</div>
+</section>
+
+<!-- ===== 複習頁 2/2 ===== -->
+<section class="page">
+ <div class="rh"><span>5　晶片上的記憶體</span><span>自我檢查／術語對照</span></div>
+ <div class="body">
+  <h3 style="margin-top:0">自我檢查</h3>
+  <ul class="check">
+   <li>我能說出為什麼陣列需要 N 個獨立緩衝而不是 1 個共用緩衝</li>
+   <li>我能解釋同邊競賽發生的條件，以及 #1 settle delay 為什麼能修好它</li>
+   <li>我能說出 feed_controller 五個狀態各自的職責</li>
+  </ul>
+
+  <h3>術語對照</h3>
+  <table style="margin-top:10pt">
+   <tr><th style="width:26%">中文</th><th style="width:34%">English</th><th>一句話</th></tr>
+   <tr><td><b>晶片上記憶體</b></td><td>BRAM / M10K</td><td>離 PE 近、1 拍讀取的小容量記憶體</td></tr>
+   <tr><td><b>同邊競賽</b></td><td>same-edge NBA race</td><td>同一 posedge 內讀寫順序不保證</td></tr>
+   <tr><td><b>有限狀態機</b></td><td>FSM</td><td>用有限個狀態描述控制邏輯</td></tr>
+   <tr><td><b>資料重用</b></td><td>data reuse</td><td>把會被重複用到的資料留在近處</td></tr>
+  </table>
+
+  <aside class="note next">
+   <p class="label">下一章　Tiled GEMM</p>
+   <p>4×4 的陣列要怎麼算出 64×64 的矩陣？把大矩陣切成一塊一塊，會遇到什麼新的控制問題？</p>
+  </aside>
+ </div>
+ <div class="pn">9</div>
+</section>
+
+</body>
+</html>
